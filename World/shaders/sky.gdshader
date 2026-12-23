@@ -2,6 +2,7 @@ shader_type sky;
 uniform float height = 0.;   // 0 au sol, 1 dans l’espace
 uniform float day = 1.;
 uniform float under = 0.;
+uniform float cloud = 0.; uniform float blood = 0.;
 uniform vec3 water = vec3(.02,.3,.35);
 uniform vec3 sun = vec3(0.,1.,0.);
 float hash(vec3 p){ return fract(sin(dot(p,vec3(12.98,78.23,37.71)))*43758.5453); }
@@ -18,7 +19,8 @@ void sky(){
 	vec3 c=mix(horizon,zenith,pow(clamp(y,0.,1.),.55));
 	c=mix(c,horizon*.8,smoothstep(0.,-.2,y));
 	float cl=noise(vec3(d.xz/max(y+.12,.05)*1.7,TIME*.02))*.6+noise(vec3(d.xz/max(y+.12,.05)*4.2,TIME*.03))*.4;
-	c=mix(c,mix(vec3(.08,.1,.17),vec3(1.),day)*(1.-dusk*.2),smoothstep(.52,.78,cl)*smoothstep(.02,.25,y)*.75);
+	c=mix(c,mix(vec3(.08,.1,.17),vec3(1.),day)*(1.-dusk*.2),smoothstep(.52-cloud*.42,.78-cloud*.34,cl)*smoothstep(.02,.25,y)*.75);
+	c=mix(c,c*vec3(.55,.6,.68),cloud*.6); c=mix(c,vec3(.32,.03,.05)+vec3(.5,.08,.05)*smoothstep(.985,.988,dot(d,normalize(vec3(-.4,.45,-.6)))),blood*(1.-day)*.85);
 	vec3 q=d*170.; vec3 i=floor(q); float r=hash(i);
 	float star=step(.9925,r)*smoothstep(.45,.08,length(fract(q)-.5))*(.4+.6*hash(i+3.));
 	float neb=pow(noise(d*2.6+3.),2.)*noise(d*6.);

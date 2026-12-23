@@ -66,18 +66,23 @@ public partial class Hud : Control
     public override void _Draw()
     {
         if(G.Now==Game.State.Edit) { DrawEditor(G.Edit!); return; }
+        zones.Clear();
         if(G.Now==Game.State.Title) { Title(); return; }
+        if(G.Now==Game.State.Origin) { DrawOrigin(); return; }
+        if(G.Now==Game.State.Over) { DrawOver(); return; }
+        if(G.Now==Game.State.Panel) { DrawPanel(); return; }
+        if(G.Now==Game.State.Fork) { DrawFork(); return; }
         foreach(var h in G.Heroes) Play(h,G.Region(h));
         if(G.Heroes.Count>1) DrawRect(new(Size.X/2-1.5f,0,3,Size.Y),Ink);
         Ribbon();
-        PhaseCard();
+        if(G.Now==Game.State.Play) PhaseCard();
         if(G.Now==Game.State.Pause) Pause();
     }
 
     // Frise continue des échelles, commune aux deux joueurs.
     void Ribbon()
     {
-        int n=Game.Stages.Length; float w=Math.Min(430,Size.X*.36f),x=Size.X/2-w/2,y=26;
+        int n=Game.Stages.Length; float w=Math.Min(G.Phase>=2?300:430,Size.X*.36f),x=Size.X/2-w/2,y=26;
         Panel(new(x-26,8,w+52,54),Fade(Ink,.62f),27);
         float At(float t)=>x+w*t/(n-1);
         DrawLine(new(x,y),new(x+w,y),Fade(Ice,.2f),4,true);
@@ -90,7 +95,7 @@ public partial class Hud : Control
             if(i==G.Phase) DrawCircle(new(At(i),y),3.4f,Ink,true,-1,true);
         }
         var s=Game.Stages[G.Phase];
-        Say(new(Size.X/2,53),$"{s.Name}   ·   échelle {s.Scale}",14,Ice,1,true);
+        Say(new(Size.X/2,53),G.Phase>=2?$"{s.Name}   ·   jour {G.Day}, {Game.SeasonNames[G.Season].ToLowerInvariant()}":$"{s.Name}   ·   échelle {s.Scale}",14,Ice,1,true);
     }
     float Progress()
     {
@@ -111,15 +116,16 @@ public partial class Hud : Control
             foreach(var b in G.Beasts)
             {
                 float d=b.P.DistanceTo(h.P);
-                if(b.Backdrop || d>h.Size*16 || !Ahead(b.P)) continue;
+                if(b.Backdrop || d>h.Size*16+(b.Kind.Titan?30:4) || !Ahead(b.P)) continue;
                 var p=Project(b.P+Vector3.Up*b.Size*.75f); if(!r.HasPoint(p)) continue;
                 if(b.Hp<.99f) Bar(new(p.X-22,p.Y-8,44,6),b.Hp,b.Friend!=null?Mint:Coral);
-                else if(b.Friend!=null) DrawCircle(p,3.5f,Mint,true,-1,true);
-                else if(b.Kind.Land && d<h.Size*5) Say(p,b.Kind.D.Name,14,b.Kind.Hunter?Coral:Ice,1,false,true);
+                else if(b.Friend!=null) DrawCircle(p,3.5f,b.Loyalty<25?Coral:Mint,true,-1,true);
+                if(b.Friend==null && b.Prey==h && b.Kind.Land) Say(p+new Vector2(0,-14),"!",22,Coral,1,true,true);
+                else if(b.Kind.Land && d<h.Size*5+3 && (b.Friend==null||d<h.Size*3)) Say(p+new Vector2(0,-13),b.Label,14,b.Friend!=null?Mint:b.Kind.Hunter?Coral:Ice,1,false,true);
             }
             foreach(var t in G.Towns)
             {
-                if(t.P.DistanceTo(h.P)>90 || G.Phase<3 || !Ahead(t.P)) continue;
+                if(t.P.DistanceTo(h.P)>90 || G.Phase<2 || !Ahead(t.P)) continue;
                 var p=Project(t.P+Vector3.Up*(5+t.Level*2)); if(!r.HasPoint(p)) continue;
                 if(!t.Mine) { Say(p,t.Name,16,t.Rallied?Mint:t.Mood<0?Coral:Gold,1,true,true); if(t.Hearth<.99f) Bar(new(p.X-40,p.Y+7,80,7),t.Hearth,Coral); }
             }
@@ -129,20 +135,23 @@ public partial class Hud : Control
         if(h.Craft!=null) Orbit(h,r,Project,Ahead);
         if(G.Mark is {} mark && h.Song==null) Arrow(h,r,mark,Project);
 
+        if(h.Craft==null && G.Phase>=2) World3(h,r,Project,Ahead);
         // État du joueur
         float x=r.Position.X+18,y=split&&r.Position.X<1?74:split?74:18;
+        if(G.Phase>=2 && h.Craft==null) Body(h,x,y); else {
         Panel(new(x,y,214,86),Fade(Ink,.62f),16);
         DrawCircle(new(x+24,y+25),9,new Color(h.Plan.Skin),true,-1,true); DrawCircle(new(x+24,y+25),4,new Color(h.Plan.Mark),true,-1,true);
         Say(new(x+42,y+31),h.Plan.Name,17,Ice,0,true);
         string dna=$"{Math.Max(0,G.Dna-h.Plan.Cost)} ADN"; Say(new(x+200,y+31),dna,15,Mint,2,true);
         if(h.Craft is {} c) { Bar(new(x+16,y+46,182,9),c.Hull,Coral); Bar(new(x+16,y+64,182,7),c.Energy,Sky); }
-        else { Bar(new(x+16,y+46,182,9),h.Hp,h.Hp<.3f && G.Time%.5f<.25f?Ice:Coral); Bar(new(x+16,y+64,182,7),h.Stamina,Gold); }
+        else { Bar(new(x+16,y+46,182,9),h.Hp,h.Hp<.3f && G.Time%.5f<.25f?Ice:Coral); Bar(new(x+16,y+64,182,7),h.Stamina,Gold); if(G.Phase<2) Say(new(x+4,y+106),$"Couvée : {Math.Max(0,G.Clutch)} œuf{(G.Clutch>1?"s":"")} de secours",14,G.Clutch>0?Soft:Coral,0,false,true); }
+        }
 
         // Objectif
         float top=split?178:76;
-        if(h.Song==null && G.Card.Time<=0 && (h.Index==0 || !split) && G.Goal!="") Pill(new(split?cx:Size.X/2,split?192:88),G.Goal,16,Ice,Fade(Ink,.55f),Math.Min(620,r.Size.X-30));
+        if(h.Song==null && G.Card.Time<=0 && (h.Index==0 || !split) && G.Goal!="") Pill(new(split?cx:Size.X/2,split?(G.Phase>=2?48+r.Position.Y+42:192):88),G.Goal,16,Ice,Fade(Ink,.55f),Math.Min(620,r.Size.X-(split?30:520)));
 
-        float bottom=r.End.Y;
+        float bottom=r.End.Y; if(G.Phase>=2 && h.Craft==null && h.Building<0) bottom-=Hotbar(h,r);
         if(h.Building>=0 && G.Home!=null) { Plans(h,r); bottom-=92; }
         if(h.Song!=null) Duet(h,r);
         else
@@ -150,9 +159,10 @@ public partial class Hud : Control
             if(h.Prompt!="") Pill(new(cx,bottom-72),h.Prompt,17,Ink,Gold,r.Size.X-30);
             if(h.Hint!="") Pill(new(cx,bottom-(h.Prompt!=""?124:72)),h.Hint,17,Ice,Fade(new("0d3a48"),.9f),r.Size.X-40);
         }
-        if(h.Building<0 && h.Song==null) Keys(h,r);
+        if(h.Menu!=null) OrderStrip(h,r,bottom);
+        if(h.Building<0 && h.Song==null && h.Menu==null) Keys(h,r);
         if(G.Home!=null && h.Craft==null && (h.Index==0 || !split)) Stocks(h,r,split);
-        if(h.BagCount>0) Say(new(r.End.X-20,r.End.Y-56),$"Sac  {h.BagCount}/{h.BagLimit}",16,Gold,2,true,true);
+        if(!split && h.Craft==null && G.Phase>=2) Dial(h,r);
         // Vignette d’alerte
         if(h.LastHurt<.5f) for(int i=0;i<5;i++) DrawRect(new Rect2(r.Position+Vector2.One*i*5,r.Size-Vector2.One*i*10),Fade(Coral,(.5f-h.LastHurt)*.5f*(1-i*.18f)),false,6);
     }
@@ -160,13 +170,20 @@ public partial class Hud : Control
     {
         var list=new List<(string,string)>(); var p=h.Pad;
         if(h.Craft!=null) { list.Add((p.Name(Act.Dash),"Accélérer")); list.Add((p.Name(Act.Attack),"Tirer")); list.Add((p.Name(Act.Jump),"Monter")); list.Add((p.Name(Act.Down),"Descendre")); }
+        else if(G.Phase>=2)
+        {
+            // En survie, la colonne de droite ne rappelle que l’essentiel.
+            list.Add((p.Name(Act.Panel),"Carnet")); list.Add((p.Name(Act.Item),"Utiliser")); if(h.Power!="") list.Add((p.Name(Act.Power),Hero.PowerNames[h.Power]));
+            if(G.Pack.Count>0||G.Home!=null) list.Add((p.Name(Act.Whistle),G.Pack.Count>0?"Ordres":"Siffler")); list.Add((p.Name(Act.Evolve),"Muer")); if(G.Home!=null) list.Add((p.Name(Act.Build),"Bâtir"));
+            float ry=r.End.Y-18-(list.Count-1)*25; if(G.Heroes.Count>1) return;
+            foreach(var (key,label) in list) { bool wait=label==(h.Power==""?"-":Hero.PowerNames[h.Power])&&h.PowerRest>0; float kw=Wide(key,13,true)+12; Say(new(r.End.X-24-kw,ry),label,14,wait?Soft:Ice,2,false,true); Panel(new(r.End.X-18-kw,ry-15,kw,21),wait?Fade(Ice,.35f):Fade(Ice,.9f),6); Say(new(r.End.X-18-kw/2,ry),key,13,Ink,1,true); ry+=25; }
+            return;
+        }
         else
         {
-            list.Add((p.Name(Act.Attack),G.Phase<3?"Mordre":"Frapper")); list.Add((p.Name(Act.Dash),"Ruée"));
-            if(G.Phase>=1) list.Add((p.Name(Act.Jump),h.Swimming?"Monter":"Sauter"));
-            if(G.Phase>=1 && h.Swimming) list.Add((p.Name(Act.Down),"Plonger"));
-            list.Add((p.Name(Act.Evolve),"Évoluer"));
-            if(G.Home!=null) { list.Add((p.Name(Act.Build),"Bâtir")); list.Add((p.Name(Act.Whistle),"Siffler")); if(!(G.Heroes.Count>1)) list.Add((p.Name(Act.Focus),"Priorité")); }
+            list.Add((p.Name(Act.Attack),"Mordre")); list.Add((p.Name(Act.Dash),"Ruée"));
+            if(G.Phase>=1) { list.Add((p.Name(Act.Jump),"Monter")); list.Add((p.Name(Act.Down),"Plonger")); }
+            list.Add((p.Name(Act.Evolve),"Évoluer")); if(G.Phase>=1) list.Add((p.Name(Act.Panel),"Carnet"));
         }
         float x=r.Position.X+18,y=r.End.Y-20;
         foreach(var (key,label) in list)
@@ -180,8 +197,8 @@ public partial class Hud : Control
     }
     void Stocks(Hero h,Rect2 r,bool split)
     {
-        var t=G.Home!; float w=214,x=split?r.Position.X+18:r.End.X-w-18,y=split?168:18;
-        if(split) y=r.End.Y-208;
+        var t=G.Home!; float w=214,x=split?r.Position.X+18:r.End.X-w-18,y=split?168:104;
+        if(split) y=r.End.Y-250;
         Panel(new(x,y,w,128),Fade(Ink,.62f),16);
         Say(new(x+16,y+25),Town.Ages[t.Level],17,Ice,0,true); Say(new(x+w-14,y+25),$"{t.People.Count}/{t.Room} hab.",14,Soft,2);
         for(int i=0;i<Town.Goods;i++)
@@ -294,7 +311,7 @@ public partial class Hud : Control
         {
             var list=new List<(string,Action)>();
             if(Game.HasSave) list.Add(("Continuer",()=>{ if(G.Load()) G.Resume(); else wait="Sauvegarde illisible"; }));
-            list.Add(("Nouvelle lignée",()=>G.Begin(1))); list.Add(("Deux joueurs, écran partagé",()=>G.Begin(2)));
+            list.Add(("Nouvelle lignée",()=>{ players=1; G.Now=Game.State.Origin; })); list.Add(("Deux joueurs, écran partagé",()=>{ players=2; G.Now=Game.State.Origin; }));
             list.Add(("Plein écran",G.Fullscreen)); list.Add(("Version 1.7 (laboratoire)",G.Archive)); list.Add(("Quitter",G.Quit));
             return list.ToArray();
         }
@@ -328,18 +345,22 @@ public partial class Hud : Control
         DrawRect(new(0,0,Size.X,Size.Y),Fade(Ink,.16f));
         float x=Size.X*.075f;
         Say(new(x,Size.Y*.27f),"Sporlike",104,Ice,0,true,true);
-        Say(new(x+4,Size.Y*.27f+42),"D’une goutte d’eau aux étoiles, sans quitter ta créature.",20,Ice,0,false,true);
+        Say(new(x+4,Size.Y*.27f+42),"Ce que tu vis devient ce que tu es.",22,Ice,0,false,true);
+        if(G.Codex.Lore>0) Say(new(x+4,Size.Y*.27f+72),$"Encyclopédie : {G.Codex.Traits.Count} mutations, {G.Codex.Recipes.Count} recettes, {G.Codex.Titans.Count} titans",16,Soft,0,false,true);
         Options();
-        Say(new(Size.X-24,Size.Y-20),"Version 2.0",14,Soft,2,false,true);
+        Say(new(Size.X-24,Size.Y-20),"Version 3.0",14,Soft,2,false,true);
     }
     void Pause()
     {
         DrawRect(new(0,0,Size.X,Size.Y),Fade(Ink,.62f));
         Say(new(Size.X/2-430,Size.Y/2-142),"Pause",44,Ice,0,true);
         Options();
-        float x=Size.X/2-80,y=Size.Y/2-178; Panel(new(x,y,530,392),Fade(Ink,.8f),20);
+        float x=Size.X/2-80,y=Size.Y/2-210; Panel(new(x,y,530,460),Fade(Ink,.8f),20);
         Say(new(x+262,y+36),"Joueur 1",15,Mint,1,true); Say(new(x+372,y+36),"Joueur 2",15,new("d48bff"),1,true); Say(new(x+472,y+36),"Manette",15,Sky,1,true);
-        string[,] rows={{"Se déplacer","ZQSD","Flèches","Stick"},{"Caméra","Souris","Auto","Stick droit"},{"Mordre, frapper, récolter","Clic ou G","Entrée","X ou RT"},{"Sauter, monter","Espace","L","A"},{"Plonger","C","K","LT"},{"Ruée, sprint","Maj","J","B"},{"Agir, chanter","F","I","Y"},{"Évoluer (éditeur)","E","U","Select"},{"Bâtir","B","H","Bas"},{"Siffler","R","O","LB"},{"Priorité, plan suivant","T","P","RB"},{"Reculer, avancer la vue","2 / 1, molette","N / M","Croix"}};
+        string[,] rows=new string[15,4]; var acts=new[]{(Act.Attack,"Mordre, frapper, récolter"),(Act.Jump,"Sauter, nager vers le haut"),(Act.Down,"Plonger, marcher sans bruit, creuser"),(Act.Dash,"Ruée, sprint"),(Act.Use,"Agir, chanter, nourrir"),(Act.Item,"Utiliser l’objet choisi"),(Act.Focus,"Objet suivant"),(Act.Power,"Pouvoir (avec Plonger : changer)"),(Act.Panel,"Carnet : sac, arbre, meute, monde"),(Act.Whistle,"Ordres à la meute"),(Act.Evolve,"Muer (éditeur)"),(Act.Build,"Poser, bâtir")};
+        rows[0,0]="Se déplacer"; rows[0,1]=G.Heroes[0].Pad.MoveName; rows[0,2]="Flèches"; rows[0,3]="Stick"; var two=G.Heroes.Count>1?G.Heroes[1].Pad:new Pad(1);
+        for(int i=0;i<acts.Length;i++) { rows[i+1,0]=acts[i].Item2; rows[i+1,1]=G.Heroes[0].Pad.Name(acts[i].Item1); rows[i+1,2]=two.Name(acts[i].Item1); rows[i+1,3]=Pad.JoyName(acts[i].Item1); }
+        rows[13,0]="Choisir un objet"; rows[13,1]="1 à 9"; rows[13,2]=""; rows[13,3]="▲"; rows[14,0]="Reculer, avancer la vue"; rows[14,1]="Molette"; rows[14,2]=$"{Pad.Cap(Key.N)} / {Pad.Cap(Key.M)}"; rows[14,3]="◄";
         for(int i=0;i<rows.GetLength(0);i++)
         {
             float ry=y+66+i*26; Say(new(x+20,ry),rows[i,0],14,Ice);
@@ -358,12 +379,14 @@ public partial class Hud : Control
         var list=e.Shown;
         for(int i=0;i<list.Count;i++)
         {
-            var p=list[i]; var r=e.Slot(i); if(r.Position.Y>e.Side.End.Y-60) break;
-            bool known=G.Known.Contains(p.Id),pay=p.Cost<=e.Left,hot=r.HasPoint(mouse)&&e.Held==null;
+            var p=list[i]; var r=e.Slot(i); if(r.Position.Y>e.Side.End.Y-100 || r.Position.Y<e.Grid.Position.Y-30) continue;
+            bool known=G.Known.Contains(p.Id),pay=p.Cost<=e.Left,hot=r.HasPoint(mouse)&&e.Grid.HasPoint(mouse)&&e.Held==null;
             Panel(r,hot?new("1d5260"):new("0f2f3b"),12,hot?Mint:null);
-            if(e.Icon(p.Id) is {} icon) DrawTextureRect(icon,new(r.Position.X+8,r.Position.Y+2,115,76),false,known?pay?Colors.White:new(1,1,1,.45f):new(0,0,0,.55f));
-            Say(new(r.GetCenter().X,r.Position.Y+91),known?p.Name:"Inconnue",13,known?Ice:Soft,1,true);
-            Say(new(r.GetCenter().X,r.Position.Y+108),known?$"{p.Cost} ADN":"à découvrir",12,!known?Soft:pay?Mint:Coral,1,true);
+            if(e.Icon(p.Id) is {} icon) DrawTextureRect(icon,new(r.Position.X+8,r.Position.Y+2,115,76),false,known?pay?Colors.White:new(1,1,1,.5f):new(.62f,.66f,.72f,.62f));
+            Say(new(r.GetCenter().X,r.Position.Y+91),p.Name,13,known?Ice:Soft,1,true);
+            if(known) Say(new(r.GetCenter().X,r.Position.Y+108),$"{p.Cost} ADN",12,pay?Mint:Coral,1,true);
+            else { bool gene=Tree.PartSource.ContainsKey(p.Id); Say(new(r.GetCenter().X,r.Position.Y+108),gene?"par mutation":"à trouver",12,gene?new Color("c79bff"):Gold,1,true); }
+            if(!known) { DrawCircle(r.Position+new Vector2(r.Size.X-15,15),9,Fade(Ink,.85f),true,-1,true); DrawRect(new(r.Position+new Vector2(r.Size.X-19,13),new(8,6)),Soft); DrawArc(r.Position+new Vector2(r.Size.X-15,13),3,Mathf.Pi,Mathf.Tau,10,Soft,1.6f,true); }
         }
         if(e.Held!=null && !e.Floating && e.Side.HasPoint(mouse)) { }
         // Fiche
@@ -377,13 +400,13 @@ public partial class Hud : Control
             float y=o.Y+62+i*22; Say(new(o.X+16,y),rows[i].Item1,14,Ice); Bar(new(o.X+128,y-9,96,8),rows[i].Item2/rows[i].Item3,i==4&&!e.ForShip?new("ffa8c8"):Mint); Say(new(o.X+254,y),rows[i].Item2.ToString("0.#"),14,Soft,2);
         }
         if(!e.ForShip) { string diet=s.Plant>0&&s.Meat>0?"Omnivore":s.Meat>0?"Carnivore":s.Plant>0?"Herbivore":"Sans bouche"; Say(new(o.X+16,o.Y+224),$"{diet}  ·  masse {e.D.Mass:0.0}  ·  {e.D.Parts.Count}/{Design.MaxParts} pièces",13,Soft); }
-        string[] tints={"Peau","Ventre","Motif"}; string[] now={e.D.Skin,e.D.Belly,e.D.Mark};
-        for(int i=0;i<3;i++) { var r=e.TintTab(i); bool on=e.Tint==i; Panel(r,on?new("1d5260"):new("12333f"),9,on?Mint:null); DrawCircle(r.Position+new Vector2(14,14),6,new Color(now[i]),true,-1,true); Say(r.Position+new Vector2(25,19),tints[i],14,Ice,0,on); }
+        string[] tints=e.ForShip?new[]{"Peau","Ventre","Motif"}:new[]{"Peau","Ventre","Motif","Signe"}; string[] now={e.D.Skin,e.D.Belly,e.D.Mark,e.D.Emblem};
+        for(int i=0;i<tints.Length;i++) { var r=e.TintTab(i); bool on=e.Tint==i; Panel(r,on?new("1d5260"):new("12333f"),9,on?Mint:null); DrawCircle(r.Position+new Vector2(11,14),5,new Color(now[i]),true,-1,true); Say(r.Position+new Vector2(19,19),tints[i],e.ForShip?14:12,Ice,0,on); }
         for(int i=0;i<18;i++) { var r=e.Swatch(i); string hex=EditorSwatch(i); Panel(r,new Color(hex),9,now[e.Tint]==hex?Ice:r.HasPoint(mouse)?Mint:null,3); }
         for(int i=0;i<Design.Patterns.Length;i++) { var r=e.PatternBox(i); bool on=e.D.Pattern==i; Panel(r,on?Mint:r.HasPoint(mouse)?new("1c4a57"):new("12333f"),9); Say(r.GetCenter()+new Vector2(0,5),Design.Patterns[i],14,on?Ink:Ice,1,on); }
-        if(o.Y+560<Size.Y)
+        if(o.Y+540<Size.Y)
         {
-            string tip=Hover(e,list,mouse); var lines=Wrap(tip,14,238); for(int i=0;i<Math.Min(5,lines.Count);i++) Say(new(o.X+16,o.Y+500+i*20),lines[i],14,Soft);
+            string tip=Hover(e,list,mouse); var lines=Wrap(tip,14,238); for(int i=0;i<Math.Min((int)((Size.Y-o.Y-510)/20),lines.Count);i++) Say(new(o.X+16,o.Y+494+i*20),lines[i],14,Soft);
         }
         // Nom
         Panel(e.NameBox,Fade(Ink,.84f),20,e.Typing?Mint:null);
@@ -405,7 +428,7 @@ public partial class Hud : Control
     static string EditorSwatch(int i)=>Editor.Palette[i];
     string Hover(Editor e,List<PartInfo> list,Vector2 m)
     {
-        for(int i=0;i<list.Count;i++) if(e.Slot(i).HasPoint(m)) return G.Known.Contains(list[i].Id)?$"{list[i].Name} : {list[i].Effect}.":"Trouve un fragment doré, ou chasse et chante avec d’autres espèces.";
+        for(int i=0;i<list.Count;i++) if(e.Slot(i).HasPoint(m) && e.Grid.HasPoint(m)) return $"{list[i].Name} : {list[i].Effect}."+(G.Known.Contains(list[i].Id)?"":$" Comment l’obtenir ? {Design.HowTo(list[i].Id)}.");
         if(e.Held!=null) return "Molette : taille. Flèches : rotation. Lâche hors du corps pour retirer la pièce.";
         if(e.Picked!=null) return $"{Design.Info(e.Picked.Id).Name} : {Design.Info(e.Picked.Id).Effect}. Flèches ou molette pour ajuster, Suppr pour retirer.";
         if(e.BoneAt(m)>=0) return "Tire pour plier ou allonger le corps. Molette : épaisseur.";

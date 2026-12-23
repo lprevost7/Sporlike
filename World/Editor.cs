@@ -35,7 +35,9 @@ internal sealed class Editor
     static readonly (string Name,Group[] Groups)[] ShipTabs={("Coque",new[]{Group.Hull}),("Vol",new[]{Group.Drive}),("Outils",new[]{Group.Tool})};
     (string Name,Group[] Groups)[] Pages=>ForShip?ShipTabs:Tabs;
     public static readonly string[] Palette={"ffc24d","4fd6a8","58c7e8","6c8cff","c77dff","f2749a","ff6b57","ff9a5c","ffd257","9bd45f","37762f","0f5d63","1c2f5e","5a2a4c","8c2f39","6b5a48","e4d7c3","2b2d3a"};
-    int Budget=>ForShip?260:G.Dna;
+    // Un héritier peut naître avec un corps plus cher que l’ADN amassé : il garde le droit de le retoucher.
+    int Budget=>ForShip?260:Math.Max(G.Dna,original.Cost);
+    public float Scroll;
     public int Left=>Budget-D.Cost;
 
     public Editor(Game g,Hero who,bool ship)
@@ -45,7 +47,7 @@ internal sealed class Editor
         // Le modèle attend sur place, à une taille confortable pour la caméra.
         Base=ship ? g.Home!.Pad+Vector3.Up*14 : who.P+Vector3.Up*(who.Swimming?0:Math.Max(0,1.1f-who.Fig.Stand*g.Size));
         g.AddChild(stage); stage.Position=Base;
-        figure=new(stage,D); skin=new(D);
+        figure=new(stage,D){Star=!ship}; figure.Paint(); skin=new(D);
         who.Fig.Root.Visible=false;
         foreach(var b in g.Beasts) if(b.P.DistanceTo(who.P)<8*Unit+b.Size) b.Fig.Root.Visible=false;
         if(!ship)
@@ -125,9 +127,10 @@ internal sealed class Editor
     public Rect2 TabBox(int i) { int n=Pages.Length; int per=ForShip?3:4; float w=(Side.Size.X-20)/per; return new(Side.Position.X+10+i%per*w,Side.Position.Y+12+i/per*32,w-5,28); }
     float GridTop=>Side.Position.Y+(ForShip?52:84);
     public List<PartInfo> Shown=>Design.Catalog.Where(p=>Pages[Tab].Groups.Contains(p.Group)).ToList();
-    public Rect2 Slot(int i)=>new(Side.Position.X+12+i%2*137,GridTop+i/2*122,131,116);
+    public Rect2 Slot(int i)=>new(Side.Position.X+12+i%2*137,GridTop+i/2*122-Scroll,131,116);
+    public Rect2 Grid=>new(Side.Position.X,GridTop-4,Side.Size.X,Side.End.Y-GridTop-4);
     public Rect2 Right=>new(G.Hud.Size.X-288,74,270,G.Hud.Size.Y-92);
-    public Rect2 TintTab(int i)=>new(Right.Position.X+14+i*82,Right.Position.Y+250,78,28);
+    public Rect2 TintTab(int i)=>ForShip?new(Right.Position.X+14+i*82,Right.Position.Y+250,78,28):new(Right.Position.X+12+i*62,Right.Position.Y+250,59,28);
     public Rect2 Swatch(int i)=>new(Right.Position.X+14+i%6*41,Right.Position.Y+288+i/6*36,36,31);
     public Rect2 PatternBox(int i)=>new(Right.Position.X+14+i%3*82,Right.Position.Y+404+i/3*34,78,29);
     float Mid=>(Side.End.X+Right.Position.X)/2;
@@ -200,6 +203,7 @@ internal sealed class Editor
     float tipTime; public string Message=>time<tipTime?Tip:"";
     void Wheel(float n,bool shift)
     {
+        if(Grid.HasPoint(pointer)) { Scroll=Mathf.Clamp(Scroll-n*46,0,Math.Max(0,(Shown.Count+1)/2*122-Grid.Size.Y+8)); return; }
         if(OverUi(pointer)) return;
         if(Held!=null) { if(shift) Turn(Held,n*.14f); else Resize(Held,1+n*.07f); return; }
         int j=BoneAt(pointer);
@@ -222,18 +226,18 @@ internal sealed class Editor
     void Press(Vector2 p)
     {
         press=p;
-        for(int i=0;i<Pages.Length;i++) if(TabBox(i).HasPoint(p)) { Tab=i; G.Sound.Play("click"); return; }
+        for(int i=0;i<Pages.Length;i++) if(TabBox(i).HasPoint(p)) { Tab=i; Scroll=0; G.Sound.Play("click"); return; }
         var list=Shown;
-        for(int i=0;i<list.Count;i++) if(Slot(i).HasPoint(p))
+        for(int i=0;i<list.Count;i++) if(Slot(i).HasPoint(p) && Grid.HasPoint(p))
         {
             var info=list[i];
-            if(!G.Known.Contains(info.Id)) { Warn("Pièce encore inconnue. Trouve un fragment doré ou observe d’autres espèces."); return; }
-            if(D.Parts.Count>=Design.MaxParts) { Warn("Ce corps porte déjà 18 pièces."); return; }
+            if(!G.Known.Contains(info.Id)) { Warn($"{info.Name} : {Design.HowTo(info.Id)}."); return; }
+            if(D.Parts.Count>=Design.MaxParts) { Warn("Ce corps porte déjà 20 pièces."); return; }
             if(info.Cost>Left) { Warn($"Il manque {info.Cost-Left} ADN."); return; }
             before=D.Copy(); Held=new(){Id=info.Id,U=.5f}; loose=true; Picked=null; G.Sound.Play("click"); return;
         }
-        for(int i=0;i<3;i++) if(TintTab(i).HasPoint(p)) { Tint=i; return; }
-        for(int i=0;i<Palette.Length;i++) if(Swatch(i).HasPoint(p)) { Remember(); if(Tint==0) D.Skin=Palette[i]; else if(Tint==1) D.Belly=Palette[i]; else D.Mark=Palette[i]; figure.Paint(); G.Sound.Play("click"); return; }
+        for(int i=0;i<(ForShip?3:4);i++) if(TintTab(i).HasPoint(p)) { Tint=i; return; }
+        for(int i=0;i<Palette.Length;i++) if(Swatch(i).HasPoint(p)) { Remember(); if(Tint==0) D.Skin=Palette[i]; else if(Tint==1) D.Belly=Palette[i]; else if(Tint==2) D.Mark=Palette[i]; else D.Emblem=Palette[i]; figure.Paint(); G.Sound.Play("click"); return; }
         for(int i=0;i<Design.Patterns.Length;i++) if(PatternBox(i).HasPoint(p)) { Remember(); D.Pattern=i; figure.Paint(); G.Sound.Play("click"); return; }
         for(int i=0;i<Actions.Length;i++) if(Button(i).HasPoint(p)) { Do(i); return; }
         if(NameBox.HasPoint(p)) { Typing=true; Naming=D.Name; return; }
@@ -309,7 +313,7 @@ internal sealed class Editor
             if(D.Cost>Budget) return "Budget d’ADN dépassé";
             if(ForShip) return D.Totals.Thrust<=0?"Il faut une tuyère ou une nacelle":D.Totals.Beam<=0?"Il faut un semeur ou un anneau":"";
             if(!D.Parts.Any(p=>Design.Info(p.Id).Group==Group.Mouth)) return "Il faut une bouche";
-            if(D.Totals.Sense<=0) return "Il faut un œil ou une antenne";
+            if(D.Totals.Sense<=0) return "Il faut un œil, une oreille ou une antenne";
             if(!Who.Swimming && !D.HasLegs) return "Il faut des pattes hors de l’eau";
             return "";
         }
