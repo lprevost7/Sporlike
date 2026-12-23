@@ -534,7 +534,9 @@ public partial class Game : Node3D
             return;
         }
         tunnel=0;
-        if(Phase>=2 && Hearthside(h)) return;
+        // Au pied du foyer, verser et grandir passent avant le coffre ou le nid voisins.
+        bool council=Home is {} hq && h.P.DistanceTo(hq.P)<hq.Radius+2.8f && (HasGoods(h)||hq.Level<5&&hq.Missing()=="");
+        if(Phase>=2 && !council && Hearthside(h)) return;
 
         if(Home is {} home)
         {
