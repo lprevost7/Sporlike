@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../Outpost.cs;../Diplomacy.cs;../Tribe.cs;../Behavior.cs;../Anatomy.cs;../Workshop.cs;../Campaign.cs;../Ecology.cs;../Origins.cs;../Genome.cs;../BasinSimulation.cs" />
+    <PackageReference Include="GodotSharp" Version="4.7.2" />
+  </ItemGroup>
+</Project>
+
