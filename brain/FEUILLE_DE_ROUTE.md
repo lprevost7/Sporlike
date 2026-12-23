@@ -1,5 +1,12 @@
 # Sporlike — feuille de route
 
+## Passe 2.0 · Monde continu · livrée
+
+Demande de départ : des phases claires à des échelles différentes, un joueur actif du début à la fin, un éditeur, le retour possible dans l’eau et le jeu à deux en local.
+
+- Trois orientations ci-dessous ne valent plus que pour le laboratoire 1.7. Le joueur choisit désormais ses pièces dans l’éditeur (point 2), le jeu commence directement en 3D (point 1) et la coopération locale existe (point 8).
+- Suites possibles : d’autres îles à rejoindre à la nage ou en bateau, l’atterrissage sur les planètes éveillées, un éditeur de bâtiments, un échange de créatures entre joueurs.
+
 ## Orientations retenues
 
 1. Rendu hybride. Commencer en 2D au stade cellulaire, passer à la 3D pour les créatures et proposer des vues stratégiques aux grandes échelles.

@@ -54,6 +54,7 @@ public partial class Bassin
         if(cover || pool.Extinct)
         {
             if(key==Key.C) { classic=true; return; }
+            if(key==Key.N) { GetTree().ChangeSceneToFile("res://Monde.tscn"); return; }
             if(key==Key.Enter || click && Button.HasPoint(mouse)) NewPool();
             return;
         }
@@ -268,6 +269,6 @@ public partial class Bassin
         Panel(Button,Button.HasPoint(GetLocalMousePosition())?Ice:Mint,Mint);
         Center(549,paused?"Reprendre   ↵":"Nouvelle lignée   ↵",22,Ink);
         Center(612,paused ? "H   Populations     /     F5   Sauvegarder     /     F9   Recharger     /     P   Reprendre" :
-               "F9   Charger une sauvegarde     /     C   Bassin classique",16,Muted);
+               "F9   Charger une sauvegarde     /     C   Bassin classique     /     N   Monde continu 2.0",16,Muted);
     }
 }
