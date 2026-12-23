@@ -16,4 +16,5 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
+"%ENGINE%" --headless --path "%CD%" --import >nul 2>nul
 "%ENGINE%" --path "%CD%" %*

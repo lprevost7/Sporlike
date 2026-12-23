@@ -1,5 +1,87 @@
 # Sporlike · Du bassin aux étoiles
 
+## Version 2.0 · Un monde continu
+
+La version 2.0 ouvre sur un nouveau mode, joué d’un bout à l’autre dans un seul monde 3D. La simulation 1.7 reste disponible dans le menu sous « Version 1.7 (laboratoire) ». Elle n’a pas changé.
+
+### Lancer
+
+- Windows : ouvrir Jouer.cmd.
+- macOS : ouvrir Jouer.command. Il cherche Godot .NET 4.7.2 dans Applications et demande le SDK .NET 8.
+- Depuis Godot .NET : importer project.godot puis F5.
+
+### Six échelles, une seule créature
+
+| Phase | Échelle | Ce que fait le joueur | Passage |
+|---|---|---|---|
+| La goutte | 1 mm | Nage vue de dessus, mange, évite plus gros que soi. Les géants du fond sont les voisins de la phase suivante | Taille maximale |
+| [Le lagon](Monde-lagon.png) | 20 cm | Nage en 3D, chasse, ramasse les fragments dorés | Grandir, poser des pattes, sortir à pied |
+| [Le rivage](Monde-rivage.png) | 2 m | Explore l’île, chasse ou chante avec les espèces, forme une meute. Retour dans l’eau à tout moment | Prendre une braise et choisir où vivre |
+| La tribu | 100 m | Récolte, bâtit, siffle les habitants, défend le foyer | Faire grandir le foyer deux fois |
+| [La cité](Monde-cite.png) | 1 km | Rallie Basalte et Roseaux par le chant, les dons ou la force | Dessiner le vaisseau et décoller |
+| [Les étoiles](Monde-etoiles.png) | 20 000 km | Vole d’un monde à l’autre, ensemence trois planètes, salue deux peuples | Traverser l’anneau d’or |
+
+La caméra recule avec la taille du corps. Aucun passage ne coupe la partie et aucune phase ne se joue dans un menu.
+
+### L’éditeur
+
+**E** l’ouvre à tout moment, sauf en plein combat et braise en main. [L’éditeur](Monde-editeur.png) s’installe dans le décor.
+
+- Tirer les points blancs plie et allonge la colonne. La molette règle l’épaisseur.
+- Une pièce se glisse de la palette vers le corps, se déplace, se retourne (flèches) et change de taille (molette ou + et −). Lâchée hors du corps, elle est retirée et son ADN est rendu.
+- Ctrl ou Cmd + Z annule, Maj en plus rétablit. Hasard propose un corps payable avec les pièces connues.
+- Le même outil sert à dessiner le vaisseau.
+
+### Ce qui change par rapport à Spore
+
+- Toutes les pièces comptent et leur taille aussi. Dans Spore, seule la meilleure pièce de chaque type agit.
+- La créature reste jouable et modifiable jusqu’à la fin. Ses statistiques gardent leur effet : le travail accélère la récolte, le charme aide les alliances, la force sert à la guerre.
+- Les actions laissent un héritage (Force, Lien, Savoir) qui suit la lignée jusqu’aux étoiles.
+- L’eau reste ouverte après la sortie sur terre.
+- Le village se pose où on veut et change d’âge sur place.
+- Les raids sont rares et annoncés. Les sentinelles d’une planète ne reviennent pas une fois vaincues.
+- Plus on s’éloigne d’un monde, plus le vaisseau accélère. Les trajets restent courts.
+
+### Deux joueurs
+
+« Deux joueurs, écran partagé » au menu, ou **F2** en cours de partie. Chacun a sa créature, sa caméra et ses pièces. L’ADN, les découvertes et la croissance sont communs. Chacun son tour dans l’éditeur. Une première manette va au joueur 2, une seconde libère le clavier du joueur 1.
+
+| Action | Joueur 1 | Joueur 2 | Manette |
+|---|---|---|---|
+| Se déplacer | ZQSD (et flèches en solo) | Flèches | Stick |
+| Caméra | Souris | Automatique | Stick droit |
+| Mordre, frapper, récolter | Clic (ou G à deux) | Entrée | X ou RT |
+| Sauter, monter | Espace | L | A |
+| Plonger | C | K | LT |
+| Ruée, sprint | Maj | J | B |
+| Agir, chanter | F | I | Y |
+| Évoluer | E | U | Select |
+| Bâtir | B | H | Croix bas |
+| Siffler | R | O | LB |
+| Priorité, plan suivant | T | P | RB |
+| Vue plus loin, plus près | 2 / 1 ou molette | N / M | Croix gauche, haut |
+
+La partie s’enregistre chaque minute, à chaque passage, avec F5 et en quittant, dans user://monde.json. Une nouvelle lignée garde l’ancienne partie dans monde.json.precedente.
+
+### Limites connues
+
+- Une seule île, deux peuples voisins et cinq planètes. On ne se pose que sur le monde d’origine.
+- À deux, la sauvegarde replace les deux joueurs côte à côte.
+- Le multijoueur est local. Rien n’est prévu pour le réseau.
+
+### Vérifier la 2.0
+
+- Partie complète pilotée par les entrées d’un joueur : `godot --headless --fixed-fps 60 -- --probe=partie`
+- Captures de chaque échelle : `godot -- --probe=vues --out=/chemin`
+
+### Code de la 2.0
+
+Le dossier World contient tout le nouveau mode. Game.cs tient la boucle, les passages et les actions. Hero.cs gère un joueur, ses entrées et sa caméra. Fauna.cs gère les espèces et le chant. Town.cs gère les peuples et les bâtiments. Space.cs gère le vol et les planètes. Editor.cs, Design.cs et Sculptor.cs forment l’éditeur, le plan d’un corps et sa mise en volume. Terrain.cs construit l’île. Hud.cs dessine l’interface. Save.cs enregistre. Probe.cs joue la partie de test. Aucun modèle, texture ou son importé : tout est produit par le code, sauf la police Fredoka (licence OFL).
+
+---
+
+# Version 1.7 · laboratoire
+
 ## Lancer la campagne
 
 Sous Windows, ouvrir Jouer.cmd à la racine. Il compile le projet puis lance Godot .NET 4.7.2. Le lanceur cherche le moteur dans Documents/Godot puis dans le PATH. Il faut le SDK .NET et le runtime .NET 8. Depuis Godot .NET, importer project.godot et lancer avec F5.
