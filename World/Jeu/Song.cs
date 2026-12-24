@@ -7,7 +7,6 @@ namespace Continuum;
 internal sealed partial class Song
 {
     // Duo d’imitation : l’autre chante une suite, le joueur la rejoue avec les directions.
-    public static readonly string[] Arrows={"↑","→","↓","←"};
     static readonly float[] Pitch={1.5f,1.25f,1,.75f};
     readonly Action<bool> done;
     public readonly string With;

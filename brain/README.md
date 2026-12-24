@@ -1,8 +1,8 @@
 # Sporlike · Ce que tu vis devient ce que tu es
 
-## Version 3.0 · Évolution et survie
+## Version 3.2 · Le premier hiver, la relève
 
-La 3.0 donne au jeu ses propres règles. La lignée ne choisit plus ses pouvoirs dans une boutique : elle les tire de ce qu’elle mange, des lieux où elle vit, de ses blessures et de ses partenaires. La mort est définitive. La simulation 1.7 reste dans le menu sous « Version 1.7 (laboratoire) ».
+Chaque génération laisse à la suivante un corps, des proches et un territoire. La lignée ne choisit pas ses pouvoirs dans une boutique : elle les tire de ce qu’elle mange, des lieux où elle vit et de ses partenaires. Un corps ne change jamais de son vivant : tout passe par l’œuf. La mort est définitive. La simulation 1.7 reste dans le menu sous « Version 1.7 (laboratoire) ».
 
 ### Lancer
 
@@ -12,28 +12,32 @@ La 3.0 donne au jeu ses propres règles. La lignée ne choisit plus ses pouvoirs
 
 ### Le fil d’une partie
 
-1. **La goutte et [le lagon](Monde-lagon.png)** servent de prologue. Tu manges, tu grandis, tu prends ta première bifurcation, tu poses des pattes et tu sors de l’eau.
+1. **La goutte et [le lagon](Monde-lagon.png)** servent de prologue. Tu manges, tu grandis, tu te divises, tu ponds, et c’est ta descendance qui pose des pattes et sort de l’eau.
 2. **[Le rivage](Monde-rivage.png)** est le cœur du jeu. Tu y es seul, faible et affamé, sur une île différente à chaque lignée.
-3. **[Le camp](Monde-camp.png)** : feu, établi, nid, coffre, abri. Un compagnon, un œuf, un premier descendant.
+3. **[Le camp](Monde-camp.png)** : feu, établi, nid, coffre, abri. Un compagnon, un œuf, un premier descendant. Puis l’hiver : partir avec les troupeaux ou rester près du feu avec des réserves.
 4. **La tribu** ne vient pas toute seule. Il faut un cortex développé, de vraies mains, une meute de quatre, des vivres au coffre, un camp complet et un totem tribal.
 5. **[La cité](Monde-cite.png)** puis **[les étoiles](Monde-etoiles.png)** ferment la partie.
 
 ### L’évolution
 
 - Vingt expériences sont mesurées en continu : chaleur, froid, toxines, obscurité, eau, traque, minéraux, viande, plantes, champignons, combat, blessures, course, escalade, artisanat, liens, faim, creusement, cristaux, nuit.
-- Toutes les quatre minutes environ, une [bifurcation](Monde-bifurcation.png) propose trois mutations tirées de ce vécu. Une seule est gardée, sans retour possible. Une carte marquée « Occasion unique » disparaît pour toujours si elle est refusée.
+- Quand une expérience a assez marqué la créature, une mutation mûrit et le jeu le signale. Elle attend la prochaine ponte.
+- Au nid, l’œuf ouvre le [laboratoire](Monde-labo.png). On y choisit les mutations de l’enfant, on y vise une mutation future et on y redessine son corps. La créature jouée ne reçoit rien.
+- [L’arbre](Monde-arbre.png) montre les branches, les conditions, ce qui est acquis, prêt, hors d’atteinte ou fermé pour toujours, et ce que chaque choix ouvre ou ferme.
 - L’arbre compte 50 mutations et 6 défauts sur huit branches, dont certaines restent cachées jusqu’à ce qu’on les approche. Chaque mutation a un avantage et un coût. Certaines en ferment d’autres. Quatorze paires forment une synergie.
 - Une mutation s’améliore quand on s’en sert, jusqu’au niveau trois.
-- Le cœur d’un titan ouvre une bifurcation à part, avec des gènes qu’on ne voit pas autrement.
+- Le cœur d’un titan fait mûrir des gènes qu’on ne voit pas autrement. Eux aussi attendent l’œuf.
 
 ### Le corps
 
-[L’éditeur](Monde-editeur.png) (**E**) montre toutes les pièces. Celles qui manquent sont grisées, avec la manière de les obtenir. Muer coûte de la nourriture et de la fatigue. Sans bras, on ne porte que deux objets et on ne tresse qu’un nid. Une pince ouvre l’établi et les outils simples. Une main ouvre le four et les armures. Une main habile ouvre l’acier et la lampe.
+La page Corps du laboratoire montre toutes les pièces. Celles qui manquent sont grisées, avec la manière de les obtenir. Le corps dessiné est celui de l’enfant. Sans bras, on ne porte que deux objets et on ne tresse qu’un nid. Une pince ouvre l’établi et les outils simples. Une main ouvre le four et les armures. Une main habile ouvre l’acier et la lampe.
 
 ### Récolter, manger, fabriquer
 
 - Chaque ressource est un objet reconnaissable. Il se ramasse, se stocke, se transforme ou se mange. Un aliment que le corps refuse intoxique, mais le rapproche aussi de la mutation qui le digérera.
 - [Le carnet](Monde-carnet.png) (**Tab**) réunit le sac, les 42 recettes, l’arbre d’évolution, la meute, la carte et l’encyclopédie. Une recette se découvre quand on a tenu tous ses ingrédients.
+- [Le sac](Monde-sac.png) se manie à la souris : prendre, poser, couper une pile en deux, répartir en glissant, jeter hors du cadre. Maj+clic envoie l’objet dans le coffre ou la barre, 1 à 9 l’échangent, la molette change d’objet en main.
+- La jauge du haut à gauche montre la température ressentie et la plage que ton corps supporte. Elle dit d’où vient le froid ou la chaleur et ce qui va t’arriver.
 - Les outils et vêtements ont quatre qualités et s’usent. Les vêtements, le sac et l’arme se voient sur la créature.
 - Griffes, mâchoire broyeuse ou souffle de feu remplacent la pioche, le four ou le briquet.
 
@@ -41,11 +45,19 @@ La 3.0 donne au jeu ses propres règles. La lignée ne choisit plus ses pouvoirs
 
 - Offre à manger à une espèce, puis chante avec elle. Un compagnon qui te fait confiance peut pondre avec toi au nid. Une espèce trop éloignée demande un croisement intermédiaire.
 - Chaque gène existe en deux copies. Un gène récessif ne s’exprime que s’il vient des deux parents. Le petit mélange aussi les corps des parents. Deux parents trop proches font apparaître des défauts.
-- À la mort, un descendant prend la suite et le sac reste sur place. Sans descendant ni œuf, la lignée s’éteint et la sauvegarde est effacée. Seule l’encyclopédie reste. Elle ouvre peu à peu cinq autres origines.
+- On désigne un héritier dans le carnet. Quand il est adulte, on lui passe la main au nid et l’ancien rejoint la meute avec son âge et ses traits. La vieillesse fait baisser la santé maximale, et le jeu prévient à temps.
+- À la mort, l’héritier désigné prend la suite, sinon un autre descendant ou un œuf. Le sac reste sur place. Sans descendant ni œuf, la lignée s’éteint et la sauvegarde est effacée. Seule l’encyclopédie reste. Elle ouvre peu à peu cinq autres origines.
 
 ### La meute
 
 **R** ouvre neuf ordres : suivre, attendre, se regrouper, récolter, chercher à manger, explorer, défendre, fuir, rentrer au camp. Un ordre se donne aussi à un seul membre depuis le carnet. Chaque compagnon a son rôle, sa faim, sa loyauté et ses gènes. Mal nourri, il s’en va.
+
+### Les habitants
+
+- Chaque habitant a un nom et un métier : cueilleur, bûcheron, mineur, bâtisseur, éclaireur, gardien, conteur, forgeron. Les habitants libres vont où le besoin est le plus grand. On répartit les bras à la page [Tribu](Monde-tribu.png) du carnet, ou en parlant à quelqu’un (**F**).
+- Ils abattent de vrais arbres, cassent de vrais rochers et filons, vident de vrais buissons et rapportent leur charge. Scierie, carrière et forge servent de dépôts plus proches.
+- L’éclaireur part au loin, dévoile la carte et marque filons, grottes, cristaux, titans et peuples voisins. Il rentre avec du savoir. Dès six habitants, un volontaire part de temps en temps.
+- Les gardiens patrouillent. À l’alerte, ils se regroupent avec les habitants libres. Ceux que tu siffles (**R**) se battent avec toi et récoltent ce que tu récoltes.
 
 ### Le monde
 
@@ -73,7 +85,7 @@ La 3.0 donne au jeu ses propres règles. La lignée ne choisit plus ses pouvoirs
 | Pouvoir (avec Plonger : changer) | V | M | RB |
 | Carnet | Tab | Retour arrière | R3 |
 | Ordres à la meute | R | O | LB |
-| Muer (éditeur) | E | U | Select |
+| Laboratoire | E | U | Select |
 | Poser, bâtir | B | H | Croix bas |
 | Vue plus loin, plus près | Molette | N / , | Croix gauche |
 
@@ -81,7 +93,7 @@ Les touches affichées dans le jeu suivent la disposition du clavier.
 
 ### Sauvegarde
 
-Le jeu enregistre chaque minute, à chaque passage, avec F5 et en quittant, dans user://lignee3.json. L’encyclopédie est à part, dans user://encyclopedie.json. Une partie 2.0 (monde.json) n’est pas reprise : les règles sont trop différentes. Son fichier reste intact.
+Le jeu enregistre chaque minute, à chaque passage, avec F5 et en quittant, dans user://lignee3.json. L’encyclopédie est à part, dans user://encyclopedie.json. Une partie 3.0 se charge telle quelle, sans héritier désigné. Une partie 2.0 (monde.json) n’est pas reprise : les règles sont trop différentes. Son fichier reste intact.
 
 ### Limites connues
 
@@ -89,25 +101,32 @@ Le jeu enregistre chaque minute, à chaque passage, avec F5 et en quittant, dans
 - Le multijoueur est local.
 - L’équilibrage a été réglé avec un pilote automatique et des mesures, pas encore avec des joueurs.
 
-### Vérifier la 3.0
+### Vérifier la 3.2
 
 | Commande | Ce qu’elle fait |
 |---|---|
 | `godot --headless --fixed-fps 60 -- --probe=partie --seed=20` | Joue une partie entière avec les entrées d’un joueur |
 | `godot --headless --fixed-fps 60 -- --probe=essais` | Essaie chaque système : pouvoirs, mutations, recettes, objets, ordres, creusement, titans, événements, saisons |
 | `godot --headless --fixed-fps 60 -- --probe=cite` | De la cité à la fin de l’odyssée |
+| `… --probe=lignee` | Mutations portées par l’œuf, héritier, relève, vieillesse, extinction, sac, sauvegardes |
+| `… --probe=hiver --long` | Premier hiver, en restant puis en partant, sur trois îles |
+| `… --probe=metiers` | Chaque métier, l’éclaireur, l’escorte, la sauvegarde |
+| `… --probe=mesure` | Temps de calcul par image dans cinq situations |
 | `godot --headless --fixed-fps 60 -- --probe=duo` | Partie à deux, mort et retour d’un joueur |
 | `godot -- --probe=vues --out=/chemin` | Captures de chaque lieu et de chaque écran |
 
 ### Code
 
-Tout est dans le dossier World.
+Tout est dans le dossier World, rangé par domaine.
 
-- Game.cs tient la boucle et les actions. Life.cs gère temps, saisons, météo, événements et populations. Camp.cs gère récolte, fabrication, camp, reproduction, bifurcations et succession.
-- Traits.cs contient l’arbre et la génétique. Items.cs contient les objets et les recettes. Biomes.cs contient les milieux et ce qu’on y récolte. Codex.cs garde l’encyclopédie.
-- Hero.cs et Vitals.cs forment un joueur. Wild.cs gère les animaux, la meute et les titans. Figure.cs anime les corps.
-- Terrain.cs construit l’île et le sous-sol. Town.cs et Space.cs couvrent la tribu et le vol.
-- Editor.cs, Design.cs et Sculptor.cs forment l’éditeur. Hud.cs et Panels.cs dessinent l’interface. Save.cs enregistre. Probe.cs joue les tests.
+| Dossier | Contenu |
+|---|---|
+| Jeu | Game.cs (boucle et actions), Save.cs, Pad.cs (commandes), Codex.cs (encyclopédie), Sound.cs, Song.cs |
+| Vie | Hero.cs et Vitals.cs (un joueur), Lineage.cs (œufs, héritier, relève), Traits.cs (arbre et génétique), Life.cs (temps, saisons, populations, troupeaux), Wild.cs (animaux, meute, titans), Camp.cs (récolte, fabrication), Items.cs, Sac.cs (règles du sac) |
+| Corps | Design.cs (plan du corps), Flesh.cs (chair d’un seul tenant), Sculptor.cs, Draft.cs, Figure.cs (animation) |
+| Monde | Terrain.cs, Biomes.cs, Town.cs (foyer et bâtiments), Habitants.cs (métiers), Space.cs |
+| Interface | Hud.cs, Etat.cs (jauges, température), Panels.cs (carnet), Inventaire.cs, Laboratoire.cs et Editor.cs, Arbre.cs |
+| Essais | Probe.cs, Lignee.cs, Village.cs, Mesure.cs |
 
 Aucun modèle, texture ou son importé : tout est produit par le code, sauf la police Fredoka (licence OFL).
 

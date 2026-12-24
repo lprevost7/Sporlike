@@ -43,7 +43,7 @@ internal sealed partial class Hero : ITarget
 
     public Hero(Game g,int index,Design plan,Genes gene)
     {
-        G=g; Index=index; Pad=new(index); Plan=plan; Gene=gene;
+        G=g; Index=index; Pad=new(index); Plan=plan; Gene=gene; Name=plan.Name;
         Fig=new(g,plan){Star=true}; Fig.Paint(); Body=plan.Totals; Refresh();
         View=new(){World3D=g.GetViewport().World3D,Msaa3D=Viewport.Msaa.Msaa2X,HandleInputLocally=false,RenderTargetUpdateMode=SubViewport.UpdateMode.Always};
         Screen=new(){ExpandMode=TextureRect.ExpandModeEnum.IgnoreSize,MouseFilter=Control.MouseFilterEnum.Ignore};
@@ -71,7 +71,7 @@ internal sealed partial class Hero : ITarget
     public float SwimSpeed=>MathF.Pow(Size,.8f)*(2.9f+.62f*MathF.Min(Body.Swim,9))*(1+M.Swim)*Burden/MathF.Pow(Math.Max(.5f,Plan.Mass),.18f);
     public float WalkSpeed=>MathF.Pow(Size,.6f)*(Plan.HasLegs ? 2.7f+.62f*MathF.Min(Body.Walk,8) : .6f)*(1+M.Speed)*Burden/MathF.Pow(Math.Max(.5f,Plan.Mass),.15f);
     // Froid, fracture, fatigue et sac trop plein se paient en vitesse.
-    float Burden=>(Fracture>0?.55f:1)*(Dozy?.82f:1)*(Math.Abs(Warm)>70?.8f:1)*(Sick=="fievre"?.82f:1)*(M.Speed<0&&!G.IsDay?.95f:1);
+    float Burden=>(Fracture>0?.55f:1)*(Dozy?.82f:1)*(Math.Abs(Warm)>70?.8f:1)*(Sick=="fievre"?.82f:1)*(M.Speed<0&&!G.IsDay?.95f:1)*(1-.12f*Elder*(G.Phase>=2?1:0));
     public Vector3 Front=>new(-Mathf.Sin(Heading),0,-Mathf.Cos(Heading));
     public float LifePool=>30*MathF.Pow(Size,1.2f)*(1+(Plan.Mass-1)*.25f)*Math.Max(.4f,1+M.Life);
     // Bruit et visibilité : ce que perçoivent les autres.
@@ -106,11 +106,12 @@ internal sealed partial class Hero : ITarget
     }
     internal string cause="Dévoré";
     // Reprend la vie dans un autre corps.
-    public void Reborn(Design plan,Genes gene,Vector3 at,float grown)
+    // keep : transmission choisie, le sac et la tenue passent de main en main.
+    public void Reborn(Design plan,Genes gene,Vector3 at,float grown,bool keep)
     {
-        Gene=gene; Hp=1; Food=70; Tox=0; Warm=0; Fatigue=10; Bleed=Fracture=Burning=Stunned=0; Sick=""; Breath=1; Age=grown>=1?0:-60; Grown=grown; Gone=false; Asleep=false;
-        Song=null; LastHurt=99; Stamina=1; cloth=null; pouch=null; Bag=Kit.Of(4); Slot=0;
-        Wear(plan); Fit(); P=at; V=Vector3.Zero; placed=false; Swimming=Terrain.Sea(at)-G.Land.Ground(at)>1;
+        Gene=gene; Hp=1; Food=70; Tox=0; Warm=0; Fatigue=10; Bleed=Fracture=Burning=Stunned=0; Sick=""; Breath=1; Age=0; warned=0; Grown=grown; Gone=false; Asleep=false; Menu=null;
+        Song=null; LastHurt=99; Stamina=1; if(!keep) { cloth=null; pouch=null; light=null; Bag=Kit.Of(4); Slot=0; }
+        Wear(plan); Fit(); P=at; V=Vector3.Zero; if(!keep) placed=false; fallen=at.Y; Hatch=keep?1:0; Swimming=Terrain.Sea(at)-G.Land.Ground(at)>1;
         if(Building>=0) { Building=-1; G.EndPlan(); } Stow();
         foreach(var b in G.Beasts) b.Forget(this);
     }
@@ -122,6 +123,7 @@ internal sealed partial class Hero : ITarget
         Hatch=Math.Min(1,Hatch+dt*.8f);
         Prompt="";
         if(Gone) { Fig.Root.Visible=false; lamp.LightEnergy=0; held.Visible=false; return; }
+        if(G.Phase<2 && Grown<1) Grown=Math.Min(1,Grown+dt/11);
         if(G.Phase<2) { if(LastHurt>4) Hp=Math.Min(1,Hp+dt*(G.Phase==0?.09f:.05f)); Stamina=Math.Min(1,Stamina+dt*.22f); }
         else Survive(dt);
         if(Hp<=0) return;
@@ -195,7 +197,7 @@ internal sealed partial class Hero : ITarget
             if(!legs && depth<0)
             {
                 stuck+=dt;
-                if(stuck>.6f) Say($"Il te faut des pattes. Reviens dans l’eau et appuie sur {Pad.Name(Act.Evolve)}.",3);
+                if(stuck>.6f) Say($"Sans pattes, impossible. Retourne à l’eau : ton petit pourra en avoir ({Pad.Name(Act.Evolve)}).",3);
                 var back=new Vector3(-P.X,0,-P.Z).Normalized(); V+=back*dt*6;
             }
             else stuck=0;
@@ -233,7 +235,6 @@ internal sealed partial class Hero : ITarget
     }
     float fallen;
     public float Aloft=>P.Y-G.Land.Ground(P)-Fig.Stand*Size;
-    public bool Dashing=>dash>0;
     void Land(float drop)
     {
         Fig.Squash=Math.Min(1.2f,.3f+drop*.12f);
@@ -257,7 +258,7 @@ internal sealed partial class Hero : ITarget
             var axis=Vector3.Up.Cross(n);
             if(axis.Length()>.02f) basis=new Basis(axis.Normalized(),Math.Min(.45f,Vector3.Up.AngleTo(n)*.7f))*basis;
         }
-        Fig.Wound=Fracture>0?1:Hp<.3f?.5f:0; Fig.Frost=Math.Clamp((-Warm-45)/40,0,1); Fig.Burn=Burning>0?1:0;
+        Fig.Wound=Fracture>0?1:Hp<.3f?.5f:0; Fig.Frost=Math.Clamp((-Warm-30)/55,0,1); Fig.Sweat=Math.Clamp((Warm-30)/55,0,1); Fig.Youth=Grown<1?Math.Clamp((1-Grown)/.55f,0,1):0; Fig.Old=G.Phase>=2?Elder:0; Fig.Extent(Size); Fig.Burn=Burning>0?1:0;
         Fig.Hide=Mathf.Lerp(Fig.Hide,Gene.Has("camouflage")&&Noise<.45f?.42f:0,Math.Min(1,dt*3));
         Fig.Root.Transform=new(basis.Scaled(Vector3.One*Size*show),P-Vector3.Up*Fig.Slump*Fig.Stand*Size);
         Fig.Root.Visible=Craft==null && !Gone;

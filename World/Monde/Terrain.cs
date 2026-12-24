@@ -11,7 +11,8 @@ public sealed class Prop
     public Vector3 P;
     public float Scale,Turn,Regrow;
     public int Slot,Hits;
-    internal MultiMesh Field=null!;
+    internal MultiMesh Field=null!; internal MultiMesh? Far;
+    internal void Set(Transform3D t) { Field?.SetInstanceTransform(Slot,t); Far?.SetInstanceTransform(Slot,t); }
     internal Vector3 Origin;
     public bool Gone=>Regrow>0;
 }
@@ -338,7 +339,13 @@ public partial class Terrain : Node3D
     public void Restore(IEnumerable<int> dug) { foreach(int k in dug) if(k>0 && k<rock.Length) { rock[k]=Base(Ux(k%Uw),Uz(k/Uw)); Dug.Add(k); } for(int c=0;c<pieces.Length;c++) stale.Add(c); }
 
     MeshInstance3D soil=null!;
-    public void Winter(float k)=>((ShaderMaterial)soil.MaterialOverride).SetShaderParameter("snow",k);
+    // La saison se lit dans le paysage : feuillages roux, puis neige sur le sol, les branches et les rochers.
+    readonly List<ShaderMaterial> scenery=new(); float white=-1,russet=-1;
+    public void Dress(float snow,float autumn)
+    {
+        if(Math.Abs(snow-white)<.004f && Math.Abs(autumn-russet)<.004f) return; white=snow; russet=autumn; var soilSkin=(ShaderMaterial)soil.MaterialOverride; soilSkin.SetShaderParameter("snow",snow); soilSkin.SetShaderParameter("autumn",autumn);
+        foreach(var m in scenery) { m.SetShaderParameter("snow",snow); m.SetShaderParameter("autumn",autumn); }
+    }
     public void Echo(float k) { float v=k<=0?-1:1-k; stone.SetShaderParameter("pulse",v); ((ShaderMaterial)soil.MaterialOverride).SetShaderParameter("pulse",v); }
     public void Source(Vector3 p) { stone.SetShaderParameter("source",p); ((ShaderMaterial)soil.MaterialOverride).SetShaderParameter("source",p); }
 
@@ -396,10 +403,11 @@ public partial class Terrain : Node3D
         foreach(PropKind kind in Enum.GetValues<PropKind>())
         {
             var list=Props.FindAll(p=>p.Kind==kind); if(list.Count==0) continue;
-            var shape=PropMesh(kind);
+            var shape=PropMesh(kind); bool tall=kind is PropKind.Tree or PropKind.Kapok or PropKind.Mangrove or PropKind.Palm or PropKind.Pine; var plain=tall?PropMesh(kind,.5f):null;
             var material=Material("solid");
             material.SetShaderParameter("top",1000f);
             material.SetShaderParameter("sway",kind switch { PropKind.Kelp=>.55f,PropKind.Fan=>.12f,PropKind.Grass or PropKind.Reed=>.12f,PropKind.Tree or PropKind.Palm or PropKind.Kapok or PropKind.Mangrove=>.16f,PropKind.Micro=>.4f,_=>0 });
+            bool bare=kind is PropKind.Tree or PropKind.Bush or PropKind.Mangrove or PropKind.Grass or PropKind.Reed; material.SetShaderParameter("leafy",bare||kind==PropKind.Kapok?1f:0f); material.SetShaderParameter("wither",bare?1f:0f); if(kind is not (PropKind.Kelp or PropKind.Coral or PropKind.Fan or PropKind.Micro or PropKind.Glowcap or PropKind.Stalagmite or PropKind.Cactus or PropKind.Kapok or PropKind.Vent)) scenery.Add(material);
             // Un champ par parcelle : seules les parcelles visibles et assez proches sont dessinées.
             float tile=kind switch { PropKind.Micro=>12,PropKind.Grass=>36,_=>95 };
             float range=kind switch { PropKind.Micro=>22,PropKind.Grass=>80,PropKind.Tree or PropKind.Pine or PropKind.Kapok or PropKind.Palm or PropKind.Mangrove=>430,PropKind.Shard or PropKind.Boulder or PropKind.Obsidian or PropKind.Kelp=>300,_=>150 };
@@ -411,6 +419,9 @@ public partial class Terrain : Node3D
                 var node=new MultiMeshInstance3D{Multimesh=field,MaterialOverride=material,Position=origin,VisibilityRangeEnd=range+tile};
                 if(kind is PropKind.Grass or PropKind.Micro or PropKind.Reed) node.CastShadow=GeometryInstance3D.ShadowCastingSetting.Off;
                 AddChild(node);
+                // Au loin, les grands arbres passent à une silhouette deux fois plus simple.
+                if(plain==null) continue; const float near=85; node.VisibilityRangeEnd=near+tile*.5f; var far=new MultiMesh{TransformFormat=MultiMesh.TransformFormatEnum.Transform3D,Mesh=plain,InstanceCount=members.Count}; for(int i=0;i<members.Count;i++) { members[i].Far=far; far.SetInstanceTransform(i,Pose(members[i],members[i].Gone?0:1)); }
+                AddChild(new MultiMeshInstance3D{Multimesh=far,MaterialOverride=material,Position=origin,VisibilityRangeBegin=near+tile*.5f,VisibilityRangeEnd=range+tile});
             }
         }
     }
@@ -422,8 +433,8 @@ public partial class Terrain : Node3D
         for(int i=a;i<=b;i++) for(int j=c;j<=d;j++)
             if(cells.TryGetValue((i,j),out var list)) foreach(var s in list) if(!s.Gone && Math.Abs(s.P.Y-p.Y)<60 && Sq(s.P.X-p.X,s.P.Z-p.Z)<radius*radius) yield return s;
     }
-    public void Fell(Prop p,float delay) { if(!p.Gone) growing.Add(p); p.Regrow=delay; p.Hits=0; p.Field?.SetInstanceTransform(p.Slot,Pose(p,0)); }
-    public void Shake(Prop p,float amount)=>p.Field.SetInstanceTransform(p.Slot,Pose(p,1)*new Transform3D(new Basis(Vector3.Forward,amount),Vector3.Zero));
+    public void Fell(Prop p,float delay) { if(!p.Gone) growing.Add(p); p.Regrow=delay; p.Hits=0; p.Set(Pose(p,0)); }
+    public void Shake(Prop p,float amount)=>p.Set(Pose(p,1)*new Transform3D(new Basis(Vector3.Forward,amount),Vector3.Zero));
     public void Tick(float dt,float growth)
     {
         for(int i=growing.Count-1;i>=0;i--)
@@ -431,7 +442,7 @@ public partial class Terrain : Node3D
             var p=growing[i];
             if(p.Regrow>1e6f) continue;
             p.Regrow-=dt*growth;
-            if(p.Regrow<8) p.Field.SetInstanceTransform(p.Slot,Pose(p,1-Math.Max(0,p.Regrow)/8));
+            if(p.Regrow<8) p.Set(Pose(p,1-Math.Max(0,p.Regrow)/8));
             if(p.Regrow<=0) { p.Regrow=0; growing.RemoveAt(i); }
         }
         int built=0;
@@ -472,9 +483,9 @@ public partial class Terrain : Node3D
         foreach(var p in Props) if(p.Kind!=PropKind.Kelp && Math.Abs(p.P.Y-center.Y)<60 && Sq(p.P.X-center.X,p.P.Z-center.Z)<radius*radius) Fell(p,float.MaxValue);
     }
 
-    static ArrayMesh PropMesh(PropKind kind)
+    static ArrayMesh PropMesh(PropKind kind,float thrift=1)
     {
-        var g=new Draft(); var r=new Random((int)kind+3);
+        var g=new Draft{Thrift=thrift}; var r=new Random((int)kind+3);
         float F(float a,float b)=>a+(b-a)*r.NextSingle();
         Vector3 V(float x,float y,float z)=>new(x,y,z);
         switch(kind)
@@ -528,7 +539,7 @@ public partial class Terrain : Node3D
                 g.Tint=Draft.Flat("6b4a35"); g.Tube(new[]{V(0,-.4f,0),V(.12f,1.6f,0),V(0,3.2f,.1f)},new[]{.32f,.2f,.13f},8,0,0,.5f);
                 g.Tube(new[]{V(.08f,1.8f,0),V(1,3,.3f)},new[]{.1f,.05f},6,0,.2f,.6f);
                 foreach(var (c,s,t) in new[]{(V(0,4,0),1.6f,"4d8f3c"),(V(1.1f,3.4f,.4f),1.05f,"5fa345"),(V(-1,3.4f,-.4f),1.15f,"3f7f39"),(V(.1f,3.4f,-1.1f),1,"6cb04a"),(V(-.2f,3.3f,1.1f),1,"55994a")})
-                { g.Tint=Draft.Flat(t); g.Move=new(0,.7f); g.Ball(c,V(s,s*.78f,s),11); g.Move=Vector2.Zero; }
+                { g.Tint=Draft.Flat(t); g.Move=new(0,.7f); g.Puff(c,V(s,s*.8f,s),(int)(s*40),15); g.Move=Vector2.Zero; }
                 break;
             case PropKind.Palm:
                 g.Tint=Draft.Flat("9b7a52"); g.Tube(new[]{V(0,-.3f,0),V(.3f,1.8f,0),V(1,3.9f,0)},new[]{.2f,.15f,.11f},7,0,0,.6f);
@@ -545,7 +556,7 @@ public partial class Terrain : Node3D
                 for(int i=0;i<4;i++) { g.Tint=Draft.Flat(i%2==0?"2f6b4d":"3b7d57"); g.Drum(V(0,1+i*.95f,0),1.6f,1.45f-i*.3f,.03f,9,.2f); }
                 break;
             case PropKind.Bush:
-                foreach(var (c,s) in new[]{(V(0,.5f,0),.7f),(V(.55f,.4f,.1f),.5f),(V(-.45f,.4f,.25f),.55f)}) { g.Tint=Draft.Flat(s>.6f?"4a8a42":"5c9d48"); g.Ball(c,V(s,s*.8f,s),9); }
+                foreach(var (c,s) in new[]{(V(0,.5f,0),.7f),(V(.55f,.4f,.1f),.5f),(V(-.45f,.4f,.25f),.55f)}) { g.Tint=Draft.Flat(s>.6f?"4a8a42":"5c9d48"); g.Puff(c,V(s,s*.8f,s),(int)(s*31),10); }
                 for(int i=0;i<10;i++) { float a=i*2.4f; g.Tint=Draft.Flat("ff4f6d"); g.Ball(V(Mathf.Cos(a)*F(.4f,.75f),F(.5f,1),Mathf.Sin(a)*F(.4f,.7f)),V(.09f,.09f,.09f),6); }
                 break;
             case PropKind.Grass:
@@ -560,13 +571,13 @@ public partial class Terrain : Node3D
                 g.Tint=Draft.Flat("7a6a55"); g.Tube(new[]{V(0,-.5f,0),V(.1f,3,0),V(0,6.4f,.1f)},new[]{.62f,.36f,.26f},9,0,0,.4f);
                 for(int i=0;i<5;i++) { float a=Mathf.Tau*i/5; g.Tube(new[]{V(Mathf.Cos(a)*1.3f,-.3f,Mathf.Sin(a)*1.3f),V(Mathf.Cos(a)*.35f,1.6f,Mathf.Sin(a)*.35f)},new[]{.16f,.12f},6); }
                 foreach(var (c,s,t) in new[]{(V(0,7,0),2.3f,"2c7a3a"),(V(1.9f,6.4f,.6f),1.5f,"3b8f42"),(V(-1.8f,6.3f,-.5f),1.6f,"246b34"),(V(.2f,6.4f,-1.9f),1.5f,"3f9a45"),(V(-.2f,6.2f,1.9f),1.4f,"2f8440")})
-                { g.Tint=Draft.Flat(t); g.Move=new(0,.6f); g.Ball(c,V(s,s*.55f,s),11); g.Move=Vector2.Zero; }
+                { g.Tint=Draft.Flat(t); g.Move=new(0,.6f); g.Puff(c,V(s,s*.55f,s),(int)(s*23),14); g.Move=Vector2.Zero; }
                 for(int i=0;i<7;i++) { float a=i*2.4f,x=Mathf.Cos(a)*1.9f,z=Mathf.Sin(a)*1.9f; g.Tint=Draft.Flat("5a9a45"); g.Tube(new[]{V(x,6,z),V(x,F(2.6f,4),z)},new[]{.03f,.02f},4,0,.3f,1); }
                 break;
             case PropKind.Mangrove:
                 for(int i=0;i<6;i++) { float a=Mathf.Tau*i/6; g.Tint=Draft.Flat("5d5142"); g.Tube(new[]{V(Mathf.Cos(a)*1.1f,-.6f,Mathf.Sin(a)*1.1f),V(Mathf.Cos(a)*.6f,.9f,Mathf.Sin(a)*.6f),V(0,1.5f,0)},new[]{.07f,.09f,.12f},6); }
                 g.Tube(new[]{V(0,1.4f,0),V(.2f,3.1f,.1f)},new[]{.2f,.12f},7);
-                foreach(var (c,s,t) in new[]{(V(.2f,3.6f,0),1.5f,"5f7a3c"),(V(-1,3.2f,.5f),1,"6f8a44"),(V(1.1f,3.2f,-.4f),1,"556f36")}) { g.Tint=Draft.Flat(t); g.Move=new(0,.6f); g.Ball(c,V(s,s*.5f,s),10); g.Move=Vector2.Zero; }
+                foreach(var (c,s,t) in new[]{(V(.2f,3.6f,0),1.5f,"5f7a3c"),(V(-1,3.2f,.5f),1,"6f8a44"),(V(1.1f,3.2f,-.4f),1,"556f36")}) { g.Tint=Draft.Flat(t); g.Move=new(0,.6f); g.Puff(c,V(s,s*.52f,s),(int)(s*19),11); g.Move=Vector2.Zero; }
                 for(int i=0;i<9;i++) { float a=i*2.4f; g.Tint=Draft.Flat("7f9a58"); g.Tube(new[]{V(Mathf.Cos(a)*1.2f,3.2f,Mathf.Sin(a)*1.2f),V(Mathf.Cos(a)*1.25f,F(1.7f,2.5f),Mathf.Sin(a)*1.25f)},new[]{.03f,.01f},4,0,.4f,1); }
                 break;
             case PropKind.Reed:

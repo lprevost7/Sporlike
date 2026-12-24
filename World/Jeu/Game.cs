@@ -19,7 +19,7 @@ public partial class Game : Node3D
         new("La tribu","100 mètres","Le totem est dressé. Ta meute devient un peuple.",2,2),
         new("La cité","1 kilomètre","Ton village a grandi autour de toi. Vise le ciel.",2,2),
         new("Les étoiles","20 000 kilomètres","Décolle, éveille les mondes voisins et relie-les.",2,2)};
-    internal enum State { Title, Origin, Play, Edit, Pause, Fork, Panel, Over }
+    internal enum State { Title, Origin, Play, Edit, Pause, Panel, Over }
     internal State Now=State.Title;
     internal Terrain Land=null!;
     internal Fx Fx=null!;
@@ -42,7 +42,7 @@ public partial class Game : Node3D
     internal Random R=new(1);
     internal float F(float a,float b)=>a+(b-a)*R.NextSingle();
     internal IEnumerable<Folk> AllFolk=>Towns.SelectMany(t=>t.People);
-    internal List<Folk> Raiders=new();
+    internal List<Folk> Raiders=new(); internal static bool Trace; internal float Truce;
 
     // Progression
     internal int Phase,Dna=30,Children;
@@ -61,7 +61,7 @@ public partial class Game : Node3D
     internal bool Lab,Blind; // tests automatiques, avec ou sans rendu
 
     internal float Daylight,Dusk; internal Vector3 SunDir=Vector3.Up;
-    internal void Pass() => clock+=DayLength;
+    internal void Pass() => clock+=DayLength; internal void Later(float s) => clock+=s;
     internal void Skip(float turn) { clock=MathF.Floor(clock/DayLength)*DayLength+turn*DayLength; }
     internal static string SavePath=>ProjectSettings.GlobalizePath("user://lignee3.json");
 
@@ -108,8 +108,8 @@ public partial class Game : Node3D
         foreach(var w in Space.Worlds) { w.Seen=w.Allied=w.Settled=false; if(!w.Home) w.Air=w.Sea=w.Life=w.People!=null?.9f:0; w.Charge=0; foreach(var x in w.Wells) x.Node.QueueFree(); w.Wells.Clear(); }
         Space.Gate?.QueueFree(); Space.Gate=null; Space.Won=false; Space.Restore();
         foreach(var d in Drops) d.Node.QueueFree(); foreach(var x in Sites) x.Node.QueueFree(); foreach(var e in Eggs) e.Node.QueueFree(); foreach(var b in Bolts) b.Node.QueueFree(); foreach(var a in Alarms) a.Node.QueueFree();
-        Drops.Clear(); Sites.Clear(); Eggs.Clear(); Bolts.Clear(); Alarms.Clear(); Tips.Clear(); Seen.Clear(); Recipes.Clear(); Affine.Clear(); Affine.Add(1); Array.Clear(Explored); Visited.Clear(); OpenChest=null; Weather=""; weatherTime=80; Event=""; nextEvent=230; brood=0; Clutch=3; GeneId=1; ghost?.QueueFree(); ghost=null; ghostOwner=null; ghostId="";
-        Heroes.Clear(); Beasts.Clear(); Shards.Clear(); Towns.Clear(); Food.Clear(); Raiders.Clear(); Home=null; Floats.Clear(); Kinds.Clear(); Known.Clear();
+        Drops.Clear(); Sites.Clear(); Eggs.Clear(); Bolts.Clear(); Alarms.Clear(); Tips.Clear(); Seen.Clear(); Recipes.Clear(); Affine.Clear(); Affine.Add(1); Array.Clear(Explored); Visited.Clear(); OpenChest=null; Weather=""; weatherTime=80; Event=""; nextEvent=230; brood=0; Clutch=3; GeneId=1; Raised=Wintered=Passed=Tribal=false; Notes.Clear(); Chronicle.Clear(); labs.Clear(); lastSeason=-1; signal=0; ghost?.QueueFree(); ghost=null; ghostOwner=null; ghostId="";
+        Figure.Forget(); Heroes.Clear(); Beasts.Clear(); Shards.Clear(); Towns.Clear(); Truce=0; Food.Clear(); Raiders.Clear(); Home=null; Floats.Clear(); Kinds.Clear(); Known.Clear();
     }
     internal void Fresh(int players,int seed=0)
     {
@@ -128,7 +128,7 @@ public partial class Game : Node3D
         Enlist(Design.Germ(),blood);
         if(players>1) { var twin=blood.Clone(); twin.Id=++GeneId; for(int i=0;i<14;i++) twin.Body[i]=F(-.6f,.6f); Enlist(Second(),twin); }
         foreach(var h in Heroes) foreach(var t in origin.Traits) foreach(var p in Tree.Get(t).Parts) Known.Add(p);
-        Kin=new(){Id=900,Land=true,D=Heroes[0].Plan,Base=1.4f,Clan=1,Gene=blood};
+        Kin=new(){Id=900,Land=true,D=Heroes[0].Plan,Base=1.4f,Clan=1,Gene=blood}; foreach(var k in Kinds) Figure.Prepare(k.D);
         Drop("machoire",new(Terrain.Birth.X+3.4f,Plane,Terrain.Birth.Y-3),true);
         Drop("nageoire",new(Terrain.Birth.X-5.5f,Plane,Terrain.Birth.Y-2.4f),true);
         Drop("antenne",new(Terrain.Birth.X+2,Plane,Terrain.Birth.Y+7),true);
@@ -219,9 +219,7 @@ public partial class Game : Node3D
         foreach(var h in Heroes) { h.Pad.Mouse=Now==State.Play && Input.MouseMode==Input.MouseModeEnum.Captured; h.Pad.Read(Heroes.Count,Now==State.Play?move:Vector2.Zero,dt); }
         Pad.Click=false;
         if(Now is State.Play or State.Title) Advance(dt,Now==State.Title);
-        if(Now==State.Edit) { Edit!.Step(dt); }
-        if(Now==State.Fork) { ForkTime+=dt; Forker!.Fig.Animate(dt,0,Forker.Swimming); }
-        foreach(var h in Heroes) if(!(Now==State.Edit && Edit!.Who==h)) h.Watch(dt,Now!=State.Play);
+        if(Now==State.Edit) Edit!.Step(dt); else foreach(var h in Heroes) h.Watch(dt,Now!=State.Play);
         if(Now==State.Title) Drift(dt);
         Fx.Tick(dt); Light(dt);
         for(int i=Floats.Count-1;i>=0;i--) { var f=Floats[i]; f.Life-=dt; f.P+=Vector3.Up*dt*Size*.6f; if(f.Life<=0) Floats.RemoveAt(i); else Floats[i]=f; }
@@ -232,7 +230,7 @@ public partial class Game : Node3D
             var wanted=Now==State.Play && GetWindow().HasFocus() ? Input.MouseModeEnum.Captured : Input.MouseModeEnum.Visible;
             if(Input.MouseMode!=wanted) Input.MouseMode=wanted;
         }
-        Hud.Pointing(dt); Hud.Dream(dt); Hud.QueueRedraw(); Pad.Taps.Clear();
+        Hud.Pointing(dt); if(!Blind) Hud.Develop(); Hud.QueueRedraw(); Pad.Taps.Clear();
     }
     void Drift(float dt)
     {
@@ -243,12 +241,12 @@ public partial class Game : Node3D
     void Layout()
     {
         var area=Hud.Size; var pixels=(Vector2)GetWindow().Size;
-        int n=Now==State.Edit?1:Heroes.Count;
+        int n=Heroes.Count;
         float scale=Math.Min(1,1920/Math.Max(1,pixels.X));
         for(int i=0;i<Heroes.Count;i++)
         {
             var h=Heroes[i];
-            bool shown=!Blind && (Now!=State.Edit || Edit!.Who==h);
+            bool shown=!Blind && Now!=State.Edit;
             h.Screen.Visible=shown;
             h.View.RenderTargetUpdateMode=shown?SubViewport.UpdateMode.Always:SubViewport.UpdateMode.Disabled;
             float w=area.X/n; int k=n==1?0:i;
@@ -277,6 +275,8 @@ public partial class Game : Node3D
         sun.ShadowEnabled=!space;
     }
 
+    internal readonly Queue<Hero> labs=new(); // chaque joueur passe à son tour au laboratoire
+    internal void Tick(float dt) { Advance(dt,false); foreach(var h in Heroes) h.Watch(dt,false); } // pour les mesures
     void Advance(float dt,bool demo)
     {
         Time+=dt; Grace-=dt; Passage=Math.Max(0,Passage-dt);
@@ -303,10 +303,11 @@ public partial class Game : Node3D
         }
         foreach(var t in Towns) t.Step(dt);
         Space.Step(dt);
-        Census(dt); if(Phase<2) Meals(dt); else { Show(green,Food); Show(red,Food); } Snowfall();
+        Census(dt); if(Phase<2) Meals(dt); else { Show(green,Food); Show(red,Food); } Motes();
         if(demo) return;
         if(Phase>=2) { Litter(dt); Hold(dt); Incubate(dt); Orphan(); }
-        foreach(var h in Heroes) if(h.Fork>=1 && !h.Gone && h.LastHurt>4 && h.Song==null && !h.Asleep && h.Craft==null && h.Placing<0 && h.Building<0 && Threat(h)==null && Phase is >=2 and <5 && Now==State.Play) { OpenFork(h,false); break; }
+        Ripen(dt); for(int i=Notes.Count-1;i>=0;i--) if((Notes[i].Time-=dt)<=0) Notes.RemoveAt(i);
+        if(labs.Count>0 && Passage<=.4f) { Conceive(labs.Dequeue()); return; }
         if(Now!=State.Play) return;
         Collect(); Story(dt);
         autosave-=dt; if(autosave<=0) { autosave=60; if(!Lab) Save(); }
@@ -318,6 +319,8 @@ public partial class Game : Node3D
     void Census(float dt)
     {
         census-=dt; if(census>0) return; census=.25f;
+        // Hors de vue, un retardataire rejoint son troupeau au lieu d’occuper sa place au loin.
+        for(int i=Beasts.Count-1;i>=0;i--) if(Beasts[i] is {Friend:null,Backdrop:false,Kind.Herd:true} stray && stray.P.DistanceTo(stray.Kind.Den)>50 && Heroes.All(h=>h.P.DistanceTo(stray.P)>78)) { stray.Fig.Free(); Beasts.RemoveAt(i); break; }
         foreach(var h in Heroes)
         {
             if(h.Craft!=null) continue;
@@ -326,7 +329,7 @@ public partial class Game : Node3D
                 int near=Beasts.Count(b=>!b.Kind.Land && !b.Backdrop && b.Friend==null && b.P.DistanceTo(h.P)<Size*33);
                 int giants=Beasts.Count(b=>b.Backdrop);
                 int wanted=Now==State.Title?9:15;
-                for(int i=0;i<3 && near<wanted;i++,near++)
+                for(int i=0;i<(near<6?3:1) && near<wanted;i++,near++)
                 {
                     float dice=R.NextSingle();
                     float ratio=dice<.46f?F(.35f,.75f):dice<.74f?F(.8f,1.2f):dice<.93f?F(1.35f,2.3f):F(2.6f,4);
@@ -352,10 +355,11 @@ public partial class Game : Node3D
                 foreach(var k in Kinds)
                 {
                     var den=NestOf(k); if(!k.Land || Terrain.Below(den)!=Terrain.Below(h.P)) continue;
-                    float away=den.DistanceTo(h.P); if(away>(k.Titan?140:125) || away<(h.Swimming?0:14)) continue;
+                    float away=den.DistanceTo(h.P); if(away>(k.Titan?140:125) || away<14 && !h.Swimming && !k.Herd) continue;
                     int have=Beasts.Count(b=>b.Kind==k && b.Friend==null),full=k.Titan?(k.Pop>=1?1:0):Math.Min(k.Herd?5:3,(int)MathF.Ceiling(k.Pop/2.2f));
                     if(have>=full || Beasts.Count>46) continue;
-                    var p=den; for(int i=0;i<8;i++) { p=den+new Vector3(F(-9,9),0,F(-9,9)); p=Land.Lay(p with { Y=den.Y }); if((Terrain.Below(p)?Land.Open(p.X,p.Z):p.Y>Terrain.Sea(p)+.3f) && !Land.Lava(p)) break; p=den; }
+                    // Un troupeau que l’on côtoie arrive par les bords, jamais sous les pattes du joueur.
+                    var p=den; float ring=away<14&&!h.Swimming?F(24,34):0,turn=F(0,Mathf.Tau); for(int i=0;i<8;i++) { p=ring>0?h.P+new Vector3(Mathf.Cos(turn+i),0,Mathf.Sin(turn+i))*ring:den+new Vector3(F(-9,9),0,F(-9,9)); p=Land.Lay(p with { Y=den.Y }); if((Terrain.Below(p)?Land.Open(p.X,p.Z):p.Y>Terrain.Sea(p)+.3f) && !Land.Lava(p)) break; p=den; }
                     if(Heroes.Any(x=>x.P.DistanceTo(p)<11)) continue;
                     bool young=!k.Titan && R.Next(5)==0; var b=new Beast(this,k,k.Base*F(.85f,1.12f),p+Vector3.Up*k.Base); if(young) b.Age=F(0,60); Beasts.Add(b);
                 }
@@ -411,7 +415,7 @@ public partial class Game : Node3D
         field.VisibleInstanceCount=n;
     }
     // Poussières en suspension, recyclées autour de la première caméra.
-    void Snow()
+    void Silt()
     {
         var c=Heroes[0].P; float box=Size*24+2;
         bool on=Heroes[0].Craft==null;
@@ -427,7 +431,7 @@ public partial class Game : Node3D
 
     void Eat(Hero h,Morsel m)
     {
-        h.Fig.Jaw=1; h.Hp=Math.Min(1,h.Hp+.05f*m.Value);
+        h.Fig.Jaw=1; h.Hp=Math.Min(1,h.Hp+.05f*m.Value); if(++h.Fed==Feast) Notify("Assez de réserves pour pondre",$"{h.Pad.Name(Act.Evolve)} : façonne la génération suivante.","oeuf",new("9ff0c8"),h,5);
         Sound.Play("eat",1.5f-Math.Min(.8f,Size*.35f)+F(-.1f,.1f));
         Fx.Burst(m.P,m.Plant?new("a5ffb8"):new("ffab93"),4,Size*.03f,Size*1.2f,.5f,1);
         float gain=Phase switch { 0=>.03f,1=>m.Plant?.0135f:.026f,_=>0 }/(.65f+.35f*Heroes.Count);
@@ -461,7 +465,7 @@ public partial class Game : Node3D
         Gain(by,b.Kind.Titan?90:(int)Math.Clamp(3+5*b.Size/Size,3,16),b.P);
         if(b.Kind.Land) b.Kind.Bond=Math.Max(-100,b.Kind.Bond-25);
         if(Phase==2) Growth=Math.Min(1,Growth+(b.Kind.Titan?.4f:.03f));
-        by.Fork=Math.Min(1,by.Fork+(b.Kind.Titan?.5f:.02f));
+        by.Stir=Math.Min(1,by.Stir+(b.Kind.Titan?.5f:.02f));
         if(b.Kind.Titan) { Codex.Titans.Add(b.Kind.Title); Codex.Save(); Announce($"{b.Kind.Title} est tombé","Son cœur bat encore. Mange-le pour réveiller un gène enfoui."); }
         b.Kind.Known=true; if(R.Next(b.Kind.Land?2:4)==0) Unlock(b.Kind.D);
     }
@@ -486,7 +490,7 @@ public partial class Game : Node3D
             var h=Nearest(s.P);
             if(h.Craft!=null || new Vector2(h.P.X-s.P.X,h.P.Z-s.P.Z).Length()>Size*.7f+(Phase==0?.12f:.7f) || Math.Abs(h.P.Y-s.P.Y)>Size*1.6f+1) continue;
             Fx.Burst(s.P,new("ffe48a"),24,Size*.08f,Size*3,1.2f);
-            Learn(s.Id,"Fragment fossile."); Gain(h,8,s.P); h.Fork=Math.Min(1,h.Fork+.05f);
+            Learn(s.Id,"Fragment fossile."); Gain(h,8,s.P); h.Stir=Math.Min(1,h.Stir+.05f);
             s.Node.QueueFree(); Shards.RemoveAt(i);
         }
     }
@@ -508,21 +512,15 @@ public partial class Game : Node3D
     void Context(Hero h,float dt)
     {
         var pad=h.Pad; string use=pad.Name(Act.Use);
-        if(h.Menu!=null) { Orders(h); return; }
+        if(h.Menu!=null) { Pick(h); return; }
         if(Phase>=2 && Setting(h,dt)) return;
-        if(pad.Hit(Act.Evolve) && h.Building<0)
-        {
-            if(h.LastHurt<2 || Phase>=2 && Threat(h)!=null) h.Say("Trop dangereux pour l’instant. Éloigne-toi.",2);
-            else if(Phase>=2 && h.Food<30) h.Say("Muer demande des réserves : mange d’abord (30).",3);
-            else if(h.Grown<1) h.Say("Ton corps grandit encore. Attends l’âge adulte.",2.5f);
-            else { OpenEditor(h,false); return; }
-        }
+        if(pad.Hit(Act.Evolve) && h.Building<0) { Conceive(h); if(Now!=State.Play) return; }
         if(pad.Hit(Act.Panel) && Phase>=1) { OpenPanel(h,Phase<2?1:0); return; }
         if(Phase>=2)
         {
             if(pad.Hit(Act.Whistle)) { if(Home!=null && Pack.Count==0) Whistle(h); else if(Pack.Count>0) { h.Menu="ordres"; h.Choice=0; h.V=Vector3.Zero; pad.Swallow(); return; } else h.Say("Tu es seul. Personne ne répond.",2); }
             if(pad.Hit(Act.Item)) { h.UseSlot(h.Slot); if(Now!=State.Play) return; }
-            if(pad.Hit(Act.Focus) && !(Home!=null && h.P.DistanceTo(Home.P)<Home.Radius+4)) { h.Slot=(h.Slot+1)%h.Bag.Slots.Count; Sound.Play("click",1.2f,-6); }
+            if(pad.Hit(Act.Focus) && !(Home!=null && h.P.DistanceTo(Home.P)<Home.Radius+4)) { h.Turn(1); }
         }
         if(Home!=null) { Build(h,dt); if(h.Building>=0) return; }
         else if(pad.Hit(Act.Build)) { int i=h.Bag.Slots.FindIndex(s=>s!=null&&Goods.Get(s.Id).Kind==ItemKind.Build); if(i>=0) { h.Placing=i; pad.Swallow(); } else h.Say($"Rien à poser. Fabrique d’abord ({pad.Name(Act.Panel)}).",2.5f); return; }
@@ -535,7 +533,7 @@ public partial class Game : Node3D
         }
         tunnel=0;
         // Au pied du foyer, verser et grandir passent avant le coffre ou le nid voisins.
-        bool council=Home is {} hq && h.P.DistanceTo(hq.P)<hq.Radius+2.8f && (HasGoods(h)||hq.Level<5&&hq.Missing()=="");
+        bool council=Home is {} hq && (h.P.DistanceTo(hq.P)<hq.Radius+2.8f && (HasGoods(h)||hq.Level<5&&hq.Missing()=="") || hq.Rocket!=null && h.P.DistanceTo(hq.Pad)<6.5f);
         if(Phase>=2 && !council && Hearthside(h)) return;
 
         if(Home is {} home)
@@ -543,7 +541,7 @@ public partial class Game : Node3D
             if(home.Level>=5 && home.Rocket!=null && h.P.DistanceTo(home.Pad)<9)
             {
                 h.Prompt=ShipDrawn?$"{use}  Décoller     {pad.Name(Act.Evolve)}  Redessiner le vaisseau":$"{use}  Dessiner ton vaisseau";
-                if(pad.Hit(Act.Use)) { if(!ShipDrawn) OpenEditor(h,true); else Launch(h); }
+                if(pad.Hit(Act.Use)) { if(!ShipDrawn) OpenShip(h); else Launch(h); }
                 return;
             }
             if(h.P.DistanceTo(home.P)<home.Radius+3.6f)
@@ -560,6 +558,11 @@ public partial class Game : Node3D
                 if(pad.Hit(Act.Focus)) Priority();
                 return;
             }
+        }
+        // Un habitant à portée de voix : on lui confie un métier.
+        if(Home!=null && h.Building<0 && Home.People.Where(f=>f.Alive&&f.Now is not (Folk.Task.Follow or Folk.Task.Raid)&&f.P.DistanceTo(h.P)<Size*1.2f+1).OrderBy(f=>f.P.DistanceTo(h.P)).FirstOrDefault() is {} villager)
+        {
+            h.Prompt=$"{use}  Donner un métier à {villager.Name}  ·  {villager.Craft}, {villager.Doing}"; if(pad.Hit(Act.Use)) { h.Talk=villager; h.Menu="metier"; h.Choice=(int)villager.Job; h.V=Vector3.Zero; pad.Swallow(); } return;
         }
         foreach(var t in Towns)
         {
@@ -613,13 +616,15 @@ public partial class Game : Node3D
         Announce($"{b.Name} rejoint ta meute",$"{b.Role}. {(b.Gene.Expressed.Any()?"Gènes : "+string.Join(", ",b.Gene.Expressed.Take(3).Select(id=>Tree.Get(id).Name))+".":"")}",4);
     }
     Genes Individual(Genes species) { var g=species.Clone(); g.Id=++GeneId; for(int i=0;i<14;i++) g.Body[i]=Math.Clamp(g.Body[i]+F(-.6f,.6f),-1.5f,1.5f); foreach(var id in g.Copies.Keys.ToArray()) if(g.Copies[id]==3&&R.Next(4)==0&&!Tree.Get(id).Recessive) g.Copies[id]=1; return g; }
-    void Orders(Hero h)
+    // Bandeau de choix : ordres à la meute ou actions du nid, avec les mêmes touches.
+    internal List<(string Label,string Note,bool On,Action Do)> Choices(Hero h)=>h.Menu=="nid"&&h.Lair!=null?NestChoices(h):h.Menu=="metier"&&h.Talk is {Alive:true} f?Enumerable.Range(0,9).Select(i=>(Folk.Jobs[i],"",true,(Action)(()=>{ f.Hire((Job)i); h.Say(i==0?$"{f.Name} choisira selon les besoins.":$"{f.Name}, {Folk.Jobs[i].ToLowerInvariant()}. {Folk.Duties[i]}.",3.5f); }))).ToList():Beast.Orders.Select((o,i)=>(o,"",true,(Action)(()=>Command(h,(Order)i)))).ToList();
+    void Pick(Hero h)
     {
-        var pad=h.Pad; h.Prompt=""; int n=Beast.Orders.Length;
+        var pad=h.Pad; h.Prompt=""; var list=Choices(h); int n=list.Count; if(h.Choice>=n) h.Choice=0; if(h.LastHurt<.3f) { h.Menu=null; return; }
         if(Math.Abs(pad.Move.X)>.6f) { if(!h.Stick) { h.Choice=(h.Choice+n+(pad.Move.X>0?1:-1))%n; h.Stick=true; Sound.Play("click",1.2f,-6); } } else h.Stick=false;
-        if(h.Index==0&&!Lab) for(int i=0;i<n;i++) if(Pad.Phys(Key.Key1+i)) { h.Choice=i; h.Menu=null; Command(h,(Order)i); pad.Swallow(); return; }
-        if(pad.Hit(Act.Whistle)||pad.Hit(Act.Use)||pad.Hit(Act.Attack)) { h.Menu=null; Command(h,(Order)h.Choice); pad.Swallow(); }
-        else if(pad.Hit(Act.Dash)||pad.Hit(Act.Evolve)) { h.Menu=null; pad.Swallow(); }
+        int go=pad.Hit(Act.Whistle)||pad.Hit(Act.Use)||pad.Hit(Act.Attack)?h.Choice:-1; if(h.Index==0&&!Lab) for(int i=0;i<n;i++) if(Pad.Phys(Key.Key1+i)) go=h.Choice=i;
+        if(go>=0) { if(!list[go].On) { Sound.Play("bad"); h.Say($"{list[go].Label} : {list[go].Note}.",2.5f); pad.Swallow(); return; } h.Menu=null; pad.Swallow(); list[go].Do(); }
+        else if(pad.Hit(Act.Dash)||pad.Hit(Act.Evolve)||pad.Hit(Act.Panel)) { h.Menu=null; pad.Swallow(); }
     }
     void Whistle(Hero h)
     {
@@ -627,12 +632,12 @@ public partial class Game : Node3D
         var mine=Home!.People.Where(f=>f.Lead==h).ToList();
         if(mine.Count>0) { foreach(var f in mine) f.Order(null); h.Say("Les habitants reprennent leur travail.",2.5f); return; }
         int n=0; foreach(var f in Home.People.Where(f=>f.Now!=Folk.Task.Follow && f.P.DistanceTo(h.P)<30).OrderBy(f=>f.P.DistanceTo(h.P)).Take(7)) { f.Order(h); n++; }
-        h.Say(n>0?$"{n} habitants te suivent et se battent avec toi.":"Personne à portée.",2.5f);
+        h.Say(n>0?$"{n} habitants te suivent. Ils se battent et récoltent avec toi.":"Personne à portée.",2.5f);
     }
     // ---- Carnet -----------------------------------------------------------------
     internal Hero? Reader; internal int Page;
-    internal void OpenPanel(Hero h,int page) { Reader=h; Page=page; Now=State.Panel; Sound.Play("click"); }
-    internal void ClosePanel() { Now=State.Play; OpenChest=null; Reader=null; foreach(var h in Heroes) h.Pad.Swallow(); }
+    internal void OpenPanel(Hero h,int page) { Hud.Drop(); Reader=h; Page=page; Now=State.Panel; Sound.Play("click"); }
+    internal void ClosePanel() { Hud.Drop(); Now=State.Play; OpenChest=null; Reader=null; foreach(var h in Heroes) h.Pad.Swallow(); }
     void Priority()
     {
         Home!.Focus=Home.Focus>=4?-1:Home.Focus+1;
@@ -692,16 +697,20 @@ public partial class Game : Node3D
         Sound.Play("grow",1.1f-phase*.09f,4);
         foreach(var h in Heroes) { Fx.Burst(h.P,new("c9ffe9"),40,Size*.09f,Size*5,1.6f,1); h.Hp=1; if(phase==4) h.Zoom=Math.Max(h.Zoom,3); if(phase==1) { h.Pitch=.9f; } }
         if(phase is 1 or 2) ScatterShards();
-        if(phase==1) foreach(var h in Heroes) h.Fork=0;
         if(phase==2)
         {
             Nest=Heroes[0].P; Learn("patte",""); Known.Add("pince"); Kin.D=Heroes[0].Plan; Food.Clear(); Clutch=0;
-            foreach(var h in Heroes) { h.Food=85; h.Warm=h.Tox=0; h.Breath=1; h.Fork=.45f; h.Refresh(); }
+            foreach(var h in Heroes) { h.Food=85; h.Warm=h.Tox=0; h.Breath=1; h.Stir=.45f; h.Refresh(); }
             Card=(s.Name,s.Line,6.5f,6.5f);
         }
-        // Chaque sortie de milieu force un choix de lignée.
-        if(phase==1) OpenFork(Heroes[0],false,new[]{"hydro","camouflage","epineux","coureur","sangfroid","flair","immunite"}.Where(id=>!Heroes[0].Gene.Has(id)&&Heroes[0].Gene.Obstacle(Tree.Get(id))=="").OrderBy(_=>R.Next()).Take(3).ToArray());
-        if(phase==2) OpenFork(Heroes[0],false,new[]{"branchies","poumons",R.Next(2)==0?"graisse":"sudation"});
+        // Un milieu nouveau rend possibles des formes nouvelles. Elles s’inscrivent dans la prochaine ponte.
+        foreach(var h in Heroes)
+        {
+            string[] fresh=phase==1?new[]{"hydro","camouflage","epineux","coureur","sangfroid","flair","immunite"}:phase==2?new[]{"branchies","poumons","graisse","sudation"}:Array.Empty<string>();
+            foreach(var id in fresh.Where(id=>!h.Gene.Has(id)&&h.Gene.Obstacle(Tree.Get(id))=="").OrderBy(_=>R.Next()).Take(phase==1?3:4)) Sprout(h,Tree.Get(id),true); if(fresh.Length>0) h.Awake=Math.Max(h.Awake,1);
+        }
+        if(phase==1) foreach(var h in Heroes) { h.Fed=Feast; labs.Enqueue(h); }
+        if(phase==2) foreach(var h in Heroes) Notify("La terre change les règles","Ici, il faut un nid pour pondre. Ton premier œuf pourra porter une mutation.","nid",new("c79bff"),h,10);
         if(!Lab) CallDeferred(nameof(SaveLater));
     }
     void SaveLater()=>Save();
@@ -713,14 +722,14 @@ public partial class Game : Node3D
         switch(Phase)
         {
             case 0:
-                Goal=Growth<.15f?$"{h.Pad.MoveName} pour nager. Mange le plancton vert.":Shards.Count>0&&Dna>20?"Ramasse les fragments dorés : ils débloquent des pièces.":$"Grandis. {evolve} ouvre l’éditeur quand tu as de l’ADN.";
+                Goal=Growth<.15f?$"{h.Pad.MoveName} pour nager. Mange le plancton vert.":Shards.Count>0&&Dna>20?"Ramasse les fragments dorés : ils débloquent des pièces.":h.Fed<Feast?"Mange et grandis.":$"{evolve} : ponds. Ton petit peut naître avec un autre corps.";
                 if(Shards.Count>0) Mark=Shards.OrderBy(s=>s.P.DistanceTo(h.P)).First().P;
                 if(Growth>=1) Cross(1);
                 break;
             case 1:
-                if(Growth>.45f && !Known.Contains("patte")) Learn("patte","Ton corps est prêt pour la terre ferme.");
+                if(Growth>.45f && !Known.Contains("patte")) { Learn("patte","La prochaine génération peut quitter l’eau."); Known.Add("pince"); }
                 bool legs=Heroes.All(x=>x.Plan.HasLegs);
-                if(Growth>=1) { Goal=legs?"Nage vers la plage et sors de l’eau.":$"{evolve} : ajoute des pattes, puis rejoins la plage."; Mark=Shore(h.P); }
+                if(Growth>=1) { Goal=legs?"Nage vers la plage et sors de l’eau.":h.Fed<Feast?$"Tu n’auras jamais de pattes, mais ton petit, si. Mange encore ({h.Fed}/{Feast}).":$"{evolve} : ponds un petit avec des pattes, puis rejoins la plage."; Mark=Shore(h.P); }
                 else { Goal=!Known.Contains("patte")?"Chasse, grandis, ramasse les fragments dorés du fond.":"Continue de grandir avant de quitter l’eau."; if(Shards.Count>0) Mark=Shards.OrderBy(s=>s.P.DistanceTo(h.P)).First().P; }
                 var out1=Heroes.Find(x=>x.Plan.HasLegs && x.Grounded && !x.Swimming && Land.Depth(x.P)<-.1f);
                 if(Growth>=1 && out1!=null) Cross(2);
@@ -730,7 +739,6 @@ public partial class Game : Node3D
             case 4:
             {
                 var t=Home!; bool ready=t.Missing()=="";
-                int huts=t.Houses.Count(x=>x.Kind==0);
                 if(Raiders.Count>0) { Goal=$"Défends le foyer. {h.Pad.Name(Act.Whistle)} rassemble les habitants."; Mark=Raiders[0].P+Vector3.Up*2; }
                 else if(t.Houses.Count==0) Goal=t.Stock[1]<8?$"Coupe du bois et verse-le au foyer ({h.Pad.Name(Act.Use)}).":$"{h.Pad.Name(Act.Build)} : choisis une hutte et pose-la près du foyer.";
                 else if(ready) { Goal=t.Level==5?"":"Tout est prêt. Va au foyer pour le faire grandir."; Mark=t.P+Vector3.Up*4; }
@@ -764,40 +772,13 @@ public partial class Game : Node3D
         }
         return best+Vector3.Up;
     }
-    // Conseils pour survivre, jamais obligatoires. Le premier qui manque s’affiche.
-    void Guide(Hero h)
-    {
-        string bag=h.Pad.Name(Act.Panel),hit=h.Pad.Name(Act.Attack); bool Has(string id)=>Sites.Any(s=>s.Id==id); var needs=TribeNeeds(CampAt??h.P,h);
-        var threat=Threat(h);
-        if(threat!=null) { Goal=threat.Kind.Titan?"Regarde le sol : les zones rouges annoncent ses coups.":"On te chasse ! Cours, plonge, grimpe ou allume une torche."; return; }
-        if(h.Food<30) { Goal="Trouve à manger : buissons, racines, champignons, proies."; Mark=Land.Near(h.P,70).Where(p=>p.Kind==PropKind.Bush).OrderBy(p=>p.P.DistanceTo(h.P)).FirstOrDefault()?.P+Vector3.Up; return; }
-        if(h.Fatigue>80) { Goal=Has("nid")||Has("abri")?"Va dormir au camp.":"Fabrique un nid pour dormir (fibres et bois)."; if(CampAt is {} c) Mark=c+Vector3.Up*2; return; }
-        if(h.Hands==0) { Goal=$"Sans bras, pas d’outils. {h.Pad.Name(Act.Evolve)} : ajoute une pince à ton corps ({Design.Info("pince").Cost} ADN)."; return; }
-        if(!Seen.Contains("fibre")) { Goal=$"Frappe les roseaux ({hit}) pour des fibres, les arbres pour du bois."; Mark=Land.Near(h.P,90).Where(p=>p.Kind==PropKind.Reed).OrderBy(p=>p.P.DistanceTo(h.P)).FirstOrDefault()?.P+Vector3.Up; return; }
-        if(!Seen.Contains("table")&&!Has("table")) { Goal=$"Fabrique un établi : 6 bois, 3 pierres ({bag})."; return; }
-        if(!Has("feu")) { Goal=$"Pose un feu de camp avant la nuit : 4 bois, 1 silex ({bag})."; return; }
-        if(Pack.Count==0) { Goal="Offre à manger à une espèce paisible, puis chante avec elle."; var nest=Kinds.Where(k=>k.Land&&!k.Hunter&&!Terrain.Below(k.Nest)).OrderBy(k=>k.Nest.DistanceTo(h.P)).FirstOrDefault(); if(nest!=null) Mark=nest.Nest+Vector3.Up*2; return; }
-        if(!Has("nid")) { Goal="Fabrique un nid : ta lignée doit te survivre."; return; }
-        if(Children==0) { Goal="Amène un compagnon de confiance au nid. Sans descendant, la mort est définitive."; Mark=Sites.Find(s=>s.Id=="nid")!.P+Vector3.Up*2; return; }
-        if(needs.All(n=>n.Ok) && !Seen.Contains("ambre")) { Goal="Le totem demande une goutte d’ambre. Les kapoks de la jungle en cachent parfois."; Mark=Land.Near(h.P,260).Where(p=>p.Kind==PropKind.Kapok).OrderBy(p=>p.P.DistanceTo(h.P)).FirstOrDefault()?.P+Vector3.Up*4; return; }
-        var next=needs.Find(n=>!n.Ok); Goal=next.Text!=null?$"Vers la tribu : {next.Text}.":Seen.Contains("totem")?"Pose le totem au cœur du camp.":$"Fabrique le totem tribal à l’établi ({bag}).";
-    }
-
-    internal void OpenEditor(Hero h,bool ship) { Edit=new(this,h,ship); Now=State.Edit; Sound.Play("grow",1.5f,-4); }
+    internal void OpenLab(Hero h,Embryo e) { Edit=new(this,h,e); Now=State.Edit; Sound.Play("grow",1.5f,-4); }
+    internal void OpenShip(Hero h) { Edit=new(this,h,null); Now=State.Edit; Sound.Play("grow",1.5f,-4); }
     internal void CloseEditor(bool keep)
     {
-        var e=Edit!; Edit=null; Now=State.Play;
-        e.Finish(keep);
-        foreach(var h in Heroes) { h.Pad.Swallow(); h.Snap(); }
+        var e=Edit!; Edit=null; Now=State.Play; e.Finish(keep); foreach(var h in Heroes) { h.Pad.Swallow(); h.Snap(); }
         if(e.ForShip) { if(keep) { ShipPlan=e.D; ShipDrawn=true; Home!.Rocket?.Wear(ShipPlan); } return; }
-        if(!keep) return;
-        float hp=e.Who.Hp; e.Who.Wear(e.D); e.Who.Hp=Phase>=2?Math.Max(.15f,hp):1; if(Phase>=2) { e.Who.Food-=18; e.Who.Fatigue=Math.Min(100,e.Who.Fatigue+8); } else Children++;
-        if(!e.Who.Swimming) e.Who.P.Y=Land.Ground(e.Who.P)+e.Who.Fig.Stand*Size;
-        if(Phase<2) Nest=e.Who.P; Grace=4;
-        if(e.Who.Index==0) Kin.D=e.Who.Plan;
-        if(Home!=null && e.Who.Index==0) { Home.Plan=e.D.Copy(); foreach(var f in Home.People.Where(f=>!Kinds.Any(k=>k.D==f.Fig.Plan))) f.Fig.Wear(Home.Plan,true); }
-        Fx.Burst(e.Who.P,new("fff4d8"),30,Size*.08f,Size*3.5f,1.2f); Sound.Play("found",.9f);
-        e.Who.Say(Phase>=2?"Mue terminée. Elle t’a coûté des forces.":$"{e.D.Name} éclot.",4);
+        if(keep) Deliver(e.Egg!,e.D);
     }
     internal void Launch(Hero h)
     {
@@ -821,7 +802,8 @@ public partial class Game : Node3D
         if(e is InputEventMouseMotion m) { mouse+=m.Relative; }
         if(e is InputEventMouseButton {Pressed:true} w && Now==State.Play && Heroes.Count>0)
         {
-            bool slot=w.ShiftPressed&&Phase>=2; if(w.ButtonIndex==MouseButton.WheelDown) { if(slot) Heroes[0].Slot=(Heroes[0].Slot+1)%Heroes[0].Bag.Slots.Count; else Heroes[0].Zoom*=1.09f; } else if(w.ButtonIndex==MouseButton.WheelUp) { if(slot) Heroes[0].Slot=(Heroes[0].Slot+Heroes[0].Bag.Slots.Count-1)%Heroes[0].Bag.Slots.Count; else Heroes[0].Zoom/=1.09f; }
+// Comme dans un jeu de blocs, la molette parcourt la barre rapide. Avec Maj, elle règle la distance.
+            int d=w.ButtonIndex==MouseButton.WheelDown?1:w.ButtonIndex==MouseButton.WheelUp?-1:0; if(d!=0) { if(Phase>=2 && !w.ShiftPressed && Heroes[0].Craft==null && Heroes[0].Building<0) Heroes[0].Turn(d); else Heroes[0].Zoom*=d>0?1.09f:1/1.09f; }
         }
         if(e is InputEventKey {Pressed:true,Echo:false} tap) Pad.Taps.Add(tap.PhysicalKeycode);
         if(e is InputEventMouseButton {Pressed:true,ButtonIndex:MouseButton.Left} && Now==State.Play) Pad.Click=true;
@@ -830,10 +812,11 @@ public partial class Game : Node3D
         var key=e is InputEventKey {Pressed:true,Echo:false} k?k.Keycode:Key.None;
         bool start=e is InputEventJoypadButton {Pressed:true,ButtonIndex:JoyButton.Start};
         if(key==Key.F11) { Fullscreen(); return; }
-        if(Now==State.Edit) { Edit!.Input(e,key); return; }
-        if(Now is State.Fork or State.Panel or State.Over or State.Origin) { Hud.Feed(e,key); return; }
+        if(Now==State.Edit) { if(e is InputEventJoypadButton pad) Hud.LabPad(pad); else { if(e is InputEventMouse) Hud.Real(); Edit!.Input(e,key); } return; }
+        if(Now is State.Panel or State.Over or State.Origin) { Hud.Feed(e,key); return; }
         // Les chiffres choisissent l’emplacement, un second appui l’utilise.
         if(Now==State.Play && Phase>=2 && Heroes[0].Building<0 && Heroes[0].Menu==null && Heroes[0].Craft==null && e is InputEventKey {Pressed:true,Echo:false} num && num.PhysicalKeycode is >=Key.Key1 and <=Key.Key9) { var h0=Heroes[0]; int i=(int)(num.PhysicalKeycode-Key.Key1); if(i<h0.Bag.Slots.Count&&!h0.Gone&&!h0.Asleep) { if(h0.Slot==i) h0.UseSlot(i); else { h0.Slot=i; Sound.Play("click",1.2f,-6); } } }
+        if(Now==State.Play && Phase>=2 && e is InputEventKey {Pressed:true,Echo:false,PhysicalKeycode:Key.X} drop && Heroes[0].Craft==null && !Heroes[0].Gone) { Heroes[0].DropSlot(Heroes[0].Slot,drop.ShiftPressed); return; }
         if(key==Key.F5 && Now==State.Play) { Heroes[0].Say(Save()?"Partie sauvegardée.":"La sauvegarde a échoué.",2); return; }
         if(key==Key.F2 && Now==State.Play) { Partner(); return; }
         if(key==Key.Escape || start)

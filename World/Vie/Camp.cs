@@ -11,9 +11,8 @@ internal sealed class Site
     public string Id=""; public Vector3 P; public float Turn,Hp=1,Fuel,Timer; public Kit? Store;
     public Node3D Node=null!; public Node3D? Flame;
 }
-internal sealed class Egg { public Vector3 P; public Genes Gene=null!; public Design Plan=null!; public float Time,Full,Hp=1; public Node3D Node=null!; }
 
-// Ce que le joueur pose, fabrique et transmet : camp, objets, œufs, mutations, succession.
+// Ce que le joueur ramasse, pose et fabrique, et la meute qui l’entoure.
 public partial class Game
 {
     internal readonly List<Drop> Drops=new();
@@ -23,8 +22,6 @@ public partial class Game
     internal readonly HashSet<string> Recipes=new();   // recettes connues dans cette partie
     internal readonly HashSet<int> Affine=new(){1};    // familles d’espèces compatibles
     internal Codex Codex=Codex.Load();
-    internal Species Kin=null!;
-    internal int GeneId=1,Clutch=3;
     internal Vector3? CampAt=>Home?.P ?? Sites.Where(s=>s.Id is "feu" or "abri" or "coffre" or "nid").Select(s=>(Vector3?)s.P).FirstOrDefault();
 
     // ---- Objets au sol -------------------------------------------------------
@@ -61,7 +58,7 @@ public partial class Game
     internal void Found(string id)
     {
         if(!Seen.Add(id)) return;
-        Codex.Items.Add(id); foreach(var h in Heroes) h.Fork=Math.Min(1,h.Fork+.012f);
+        Codex.Items.Add(id); foreach(var h in Heroes) h.Stir=Math.Min(1,h.Stir+.012f);
         // Une recette se devine quand on a eu tous ses ingrédients en patte. Un cerveau développé en devine une d’avance.
         bool clever=Heroes.Any(h=>h.Gene.Has("cerveau")); int fresh=0;
         foreach(var r in Goods.Recipes) if(!Recipes.Contains(r.Out) && r.In.Count(x=>!Seen.Contains(x.Id))<=(clever?1:0) && r.In.Any(x=>Seen.Contains(x.Id))) { Recipes.Add(r.Out); Codex.Recipes.Add(r.Out); fresh++; }
@@ -86,7 +83,7 @@ public partial class Game
         }
         if(best==null) return false;
         var y=Harvests.Of(best.Kind)!; bool pick=y.Pick>0; var (tool,tier)=y.Pick+y.Axe>0?h.Best(pick):(null,1);
-        int need=pick?y.Pick:y.Axe;
+        int need=pick?y.Pick:y.Axe; h.Chop=best.Kind; h.Chopped=Time;
         Land.Shake(best,F(-.09f,.09f)); var color=new Color(Goods.Get(y.Drops[0].Id).Color);
         if(tier<need)
         {
@@ -99,11 +96,14 @@ public partial class Game
         if(tool!=null) h.Spend(tool,1); if(pick && h.Gene.Has("broyeur") && h.Gene.Practice("broyeur",.02f)) h.Master("broyeur");
         best.Hits+=power; h.Live(Drive.Craft,.12f);
         if(best.Hits<y.Hits) return true;
+        // L’hiver, les buissons de la forêt sont presque nus. La jungle et les grottes donnent toujours.
+        if(Lean(best) && R.Next(5)<3) { Land.Fell(best,y.Regrow); if(h.Hint=="") h.Say("Rien que du bois gelé ici.",2); return true; }
         foreach(var (id,a,b,chance) in y.Drops) if(R.NextSingle()<chance) { int n=R.Next(a,b+1); for(int i=0;i<n;i++) Spill(new(){Id=id},best.P+Vector3.Up*(.5f+i*.2f),new(F(-1.5f,1.5f),F(2.2f,3.4f),F(-1.5f,1.5f)),.35f); }
         if(best.Kind==PropKind.Kapok) h.Live(Drive.Climb,1); if(best.Kind==PropKind.Shard) h.Live(Drive.Crystal,2.5f);
         Fx.Burst(best.P+Vector3.Up,color,18,.14f,4,.9f,-9); Land.Fell(best,y.Regrow);
         return true;
     }
+    internal bool Lean(Prop p)=>Season==3 && Phase>=2 && p.Kind is PropKind.Bush or PropKind.Root or PropKind.Shroom && !Terrain.Below(p.P) && Land.Where(p.P) is Biome.Forest or Biome.Shore or Biome.Snow or Biome.Crystal;
     // Sous terre, les parois se creusent comme dans un jeu de blocs.
     internal bool Mine(Hero h)
     {
@@ -207,7 +207,7 @@ public partial class Game
         foreach(var (id,n) in r.In) { int left=h.Bag.Take(id,n); foreach(var s in Sites) if(left>0&&s.Store!=null&&s.P.DistanceTo(h.P)<10) left=s.Store.Take(id,left); }
         var it=Goods.Get(r.Out); int q=1;
         if(it.Wear>0 || it.Edible) { float skill=h.Hands*.36f+h.M.Craft*.38f+h.Body.Work*.05f+Math.Min(.7f,Legacy[2]*.012f)+R.NextSingle()*.95f-(h.Dozy?.4f:0); q=skill<1?1:skill<1.95f?2:skill<2.9f?3:4; }
-        h.Give(r.Out,r.Count,q); h.Fig.Reach=1; h.Live(Drive.Craft,it.Stack==1||it.Kind==ItemKind.Build?5:2.2f); Legacy[2]+=.35f; h.Fork=Math.Min(1,h.Fork+.012f);
+        h.Give(r.Out,r.Count,q); h.Fig.Reach=1; h.Live(Drive.Craft,it.Stack==1||it.Kind==ItemKind.Build?5:2.2f); Legacy[2]+=.35f; h.Stir=Math.Min(1,h.Stir+.012f);
         if(h.Gene.Practice("doigts",.05f)) h.Master("doigts"); if(h.Gene.Practice("dexterite",.05f)) h.Master("dexterite"); if(h.Gene.Practice("cerveau",.03f)) h.Master("cerveau");
         Sound.Play("chop",1.2f); Sound.Play("found",1.5f,-7); Fx.Burst(h.P+h.Front*h.Size*.7f,new("ffe0a0"),12,.07f,2,.7f,-3); if(q==4) Announce("Chef-d’œuvre",$"{it.Name} exceptionnelle. Elle durera bien plus longtemps.",3);
         return true;
@@ -259,161 +259,11 @@ public partial class Game
             case "coffre": h.Prompt=$"{use}  Ouvrir le coffre"; if(pad.Hit(Act.Use)) { OpenChest=s; OpenPanel(h,0); } return true;
             case "semis": h.Prompt=s.Timer>0?$"Pousse : {(int)Math.Ceiling(s.Timer/60*100)} %".Replace("Pousse","Encore"):$"{use}  Récolter"; if(s.Timer<=0&&pad.Hit(Act.Use)) { s.Timer=60; Spill(new(){Id="baie",N=3},s.P+Vector3.Up); Spill(new(){Id="racine",N=2},s.P+Vector3.Up); Spill(new(){Id="graine"},s.P+Vector3.Up); } return true;
             case "abri": h.Prompt=$"{use}  Dormir (fatigue {h.Fatigue:0} %)"; if(pad.Hit(Act.Use)) h.Sleep(); return true;
-            case "nid":
-            {
-                var mate=Mate(h,s); if(mate!=null) { string no=Barrier(h,mate); h.Prompt=no==""?$"{use}  S’accoupler avec {mate.Label}":$"{mate.Label} : {no}"; if(no==""&&pad.Hit(Act.Use)) Lay(h,mate,s); return true; }
-                h.Prompt=$"{use}  Dormir au nid (fatigue {h.Fatigue:0} %)"; if(pad.Hit(Act.Use)) h.Sleep(); return true;
-            }
+            // Nourrir un petit affamé passe avant le menu du nid.
+            case "nid": if(s.P.DistanceTo(h.P)>h.Size*.7f+1.5f || Pack.Any(b=>b.Food<55&&b.P.DistanceTo(h.P)<h.Size*1.6f+1&&h.Bag.Slots.Any(q=>q!=null&&Likes(b,q.Id)))) return false; h.Prompt=$"{use}  Nid : pondre, transmettre, dormir"; if(pad.Hit(Act.Use)) { h.Menu="nid"; h.Lair=s; h.Choice=0; h.V=Vector3.Zero; pad.Swallow(); } return true;
         }
         return false;
     }
-
-    // ---- Reproduction et génétique -------------------------------------------------------
-    float brood;
-    Beast? Mate(Hero h,Site nest)=>Beasts.Where(b=>b.Friend!=null&&!b.Child&&b.P.DistanceTo(nest.P)<8&&b.Hp>.3f).OrderByDescending(b=>b.Loyalty).FirstOrDefault();
-    internal string Barrier(Hero h,Beast b)
-    {
-        if(h.Gene.Has("sterile")||b.Gene.Has("sterile")) return "stérile";
-        if(!b.Own && !Affine.Contains(b.Kind.Clan)) return "espèce trop éloignée, il faut un croisement intermédiaire";
-        if(b.Loyalty<60) return $"pas assez de confiance ({b.Loyalty:0}/60)";
-        if(h.Grown<1) return "tu es trop jeune"; if(brood>0) return $"repos encore {brood:0} s"; if(h.Food<45) return "tu as trop faim"; if(b.Food<30) return "a trop faim";
-        return "";
-    }
-    void Lay(Hero h,Beast b,Site nest)
-    {
-        h.Food-=26; b.Food-=20; brood=Season==0?75:120; h.Live(Drive.Social,8); int n=h.Gene.Has("fertile")||b.Gene.Has("fertile")?2:1; bool kin=Genes.Kin(h.Gene,b.Gene);
-        for(int i=0;i<n;i++) { var g=Genes.Cross(h.Gene,b.Gene,R,++GeneId,h.Lived); Clutchling(nest.P+new Vector3(F(-.4f,.4f),.25f,F(-.4f,.4f)),g,Blend(h.Plan,b.Fig.Plan,g),n==2?60:75); }
-        // Un premier hybride ouvre la voie à des familles plus lointaines.
-        if(!b.Own) { int c=b.Kind.Clan; Affine.Add(c); Affine.Add(c%4+1); }
-        Fx.Burst(nest.P+Vector3.Up,new("ffb0cf"),24,.12f,3,1.4f,1); Sound.Play("found",.9f,2); Legacy[1]+=2;
-        h.Say(kin?"Un œuf… mais vos sangs sont trop proches, gare aux défauts.":"Un œuf ! Garde-le au chaud et protège-le.",4);
-    }
-    internal Egg Clutchling(Vector3 p,Genes g,Design d,float time)
-    {
-        var draft=new Draft{Tint=Draft.Flat(d.Skin)}; draft.Ball(Vector3.Up*.36f,new(.3f,.4f,.3f),14); draft.Tint=Draft.Flat(d.Mark); for(int i=0;i<7;i++) { float a=i*2.4f,y=.2f+.05f*i; draft.Ball(new(Mathf.Cos(a)*.26f,y,Mathf.Sin(a)*.26f),new(.07f,.07f,.07f),6); }
-        var m=Terrain.Material("solid"); m.SetShaderParameter("top",1000f); var e=new Egg{P=p,Gene=g,Plan=d,Time=time,Full=time,Node=new MeshInstance3D{Mesh=draft.Mesh(),MaterialOverride=m,Position=p}}; AddChild(e.Node); Eggs.Add(e); return e;
-    }
-    void Incubate(float dt)
-    {
-        brood-=dt;
-        for(int i=Eggs.Count-1;i>=0;i--)
-        {
-            var e=Eggs[i]; float t=Ambient(e.P,null); bool warm=t is >8 and <38 || FireNear(e.P,7) || Heroes.Any(h=>!h.Gone&&h.P.DistanceTo(e.P)<3.5f) || Beasts.Any(b=>b.Friend!=null&&!b.Child&&b.P.DistanceTo(e.P)<3.5f);
-            if(warm) e.Time-=dt; else { e.Hp-=dt*.007f; if(R.Next(300)==0) Whisper("Un œuf prend froid."); }
-            e.Node.Rotation=new(0,0,e.Time<9?.12f*Mathf.Sin(Time*16):0);
-            if(e.Hp<=0) { Whisper("Un œuf est perdu."); Fx.Burst(e.P,new("fff0d0"),12,.08f,2); e.Node.QueueFree(); Eggs.RemoveAt(i); continue; }
-            if(e.Time>0) continue;
-            e.Node.QueueFree(); Eggs.RemoveAt(i); Hatchling(e);
-        }
-    }
-    Beast Hatchling(Egg e)
-    {
-        var b=new Beast(this,Kin,Stages[2].To*.8f*Math.Clamp(1+e.Gene.Effect().Size,.6f,1.6f),e.P+Vector3.Up*.4f,e.Plan,e.Gene){Friend=Heroes.Find(h=>!h.Gone)??Heroes[0],Own=true,Age=0,Loyalty=82,Food=70,Name=Christen(),Post=e.P};
-        Beasts.Add(b); Children++; Codex.BestGeneration=Math.Max(Codex.BestGeneration,e.Gene.Generation); Fx.Burst(e.P+Vector3.Up*.4f,new("fff4d8"),26,.09f,2.6f,1.2f); Sound.Play("found",1.3f,2);
-        var news=e.Gene.Expressed.Where(id=>!Tree.Get(id).Flaw&&!Heroes.Any(h=>h.Gene.Has(id))).Select(id=>Tree.Get(id).Name).ToList(); var bad=e.Gene.Expressed.Where(id=>Tree.Get(id).Flaw).Select(id=>Tree.Get(id).Name).ToList();
-        Announce($"{b.Name} est né",news.Count>0?$"Il exprime {string.Join(", ",news)}, que tu n’as pas.":bad.Count>0?$"Un défaut est apparu : {string.Join(", ",bad)}.":$"Génération {e.Gene.Generation}. Il deviendra adulte s’il survit.",4); foreach(var id in e.Gene.Expressed) Codex.Traits.Add(id);
-        return b;
-    }
-    string Christen() { string[] a={"Ari","Bo","Cen","Dru","Eska","Fen","Gru","Hal","Ivo","Jor","Kel","Lou","Mir","Nok","Osk","Pim","Rha","Sol","Tek","Uma","Vey","Yun","Zed"},b={"","a","in","o","ek","is","ou","ar"}; for(int i=0;i<20;i++) { string n=a[R.Next(a.Length)]+b[R.Next(b.Length)]; if(!Beasts.Any(x=>x.Name==n)) return n; } return "Petit"; }
-    // Le corps de l’enfant mélange réellement ceux des parents.
-    internal Design Blend(Design a,Design b,Genes g)
-    {
-        if(R.Next(2)==0) (a,b)=(b,a);
-        var d=a.Copy(); d.Name=Heroes[0].Plan.Name; if(R.Next(2)==0) d.Skin=b.Skin; if(R.Next(2)==0) d.Mark=b.Mark; if(R.Next(2)==0) d.Belly=b.Belly; if(R.Next(2)==0) d.Pattern=b.Pattern; d.Emblem=Heroes[0].Plan.Emblem;
-        if(b.Spine.Count==d.Spine.Count) for(int i=0;i<d.Spine.Count;i++) { float k=F(.1f,.6f); d.Spine[i].R=Mathf.Lerp(d.Spine[i].R,b.Spine[i].R,k); d.Spine[i].Y=Mathf.Lerp(d.Spine[i].Y,b.Spine[i].Y,k); d.Spine[i].Z=Mathf.Lerp(d.Spine[i].Z,b.Spine[i].Z,k); }
-        foreach(var group in new[]{Group.Arm,Group.Guard,Group.Charm,Group.Eye})
-        {
-            var theirs=b.Parts.Where(p=>Design.Info(p.Id).Group==group).Select(p=>p.Copy()).ToList(); var ours=d.Parts.Where(p=>Design.Info(p.Id).Group==group).ToList();
-            if(theirs.Count==0) continue;
-            if(ours.Count==0) { if(R.Next(3)>0) d.Parts.AddRange(theirs.Take(Design.MaxParts-d.Parts.Count)); } else if(R.Next(5)<2) { foreach(var p in ours) d.Parts.Remove(p); d.Parts.AddRange(theirs); }
-        }
-        foreach(var id in g.Expressed) if(Tree.Get(id).Parts.Length>0 && !Tree.Get(id).Parts.Any(d.Has) && d.Parts.Count<Design.MaxParts) Graft(d,Tree.Get(id).Parts[0]);
-        foreach(var p in d.Parts) p.Scale=Mathf.Clamp(p.Scale*F(.9f,1.1f),.5f,2);
-        if(!d.HasLegs) Graft(d,"patte"); while(d.Parts.Count>Design.MaxParts) d.Parts.RemoveAt(d.Parts.Count-1);
-        return d;
-    }
-    // Greffe une pièce à sa place naturelle quand une mutation la fait pousser.
-    internal static void Graft(Design d,string id)
-    {
-        var g=Design.Info(id).Group; var (u,a,k)=id switch { "toison"=>(.4f,0,1.4f),"glande"=>(.3f,Mathf.Pi,1.1f),"dard" or "balancier" or "massue" or "caudale"=>(1f,0f,1f),"plaque"=>(.5f,0f,1.1f),"epine"=>(.45f,.5f,1.2f),"corne"=>(.17f,.5f,.9f),"prisme"=>(.45f,0f,1.2f),"oreille"=>(.18f,.55f,1f),"antenne"=>(.13f,.4f,1f),"lanterne"=>(.15f,0f,.9f),"ouies"=>(.33f,1.6f,1f),"nageoire"=>(.5f,1.9f,1f),"voile"=>(.5f,0f,1f),"aile" or "voilure"=>(.42f,.75f,1f),"plume"=>(.2f,0f,1f),"crete"=>(.36f,0f,.9f),"feuilles"=>(.55f,0f,1.2f),"patte"=>(.4f,2.1f,1f),_=>g==Group.Arm?(.36f,2f,.85f):g==Group.Leg?(.6f,2.1f,1f):(.4f,1.2f,1f) };
-        if(g==Group.Mouth) { var m=d.Parts.Find(p=>Design.Info(p.Id).Group==g); if(m!=null) { m.Id=id; return; } u=0; a=0; }
-        if(g==Group.Eye && id is "oeilnuit" or "felin") { var e=d.Parts.Find(p=>p.Id is "oeil" or "felin" or "pedoncule"); if(e!=null) { e.Id=id; return; } u=.24f; a=.95f; }
-        if(g==Group.Leg) { var legs=d.Parts.Where(p=>Design.Info(p.Id).Group==g).ToList(); if(legs.Count>0) { foreach(var l in legs) l.Id=id; return; } }
-        if(g==Group.Arm && id is not ("aile" or "voilure")) { var old=d.Parts.Find(p=>p.Id is "pince" or "main" or "griffe" or "pelle" or "mainhabile"); if(old!=null) { old.Id=id; return; } }
-        if(id=="voilure") { var old=d.Parts.Find(p=>p.Id=="aile"); if(old!=null) { old.Id=id; return; } }
-        if(u>=1) d.Parts.RemoveAll(p=>p.U>.96f);
-        if(d.Parts.Count<Design.MaxParts) d.Parts.Add(new(){Id=id,U=u,Angle=a,Scale=k});
-        if(id=="patte") d.Parts.Add(new(){Id=id,U=.7f,Angle=a,Scale=k});
-    }
-
-    // ---- Bifurcation : le choix qui oriente l’espèce ------------------------------------------
-    internal Hero? Forker; internal List<Trait> Cards=new(); internal int OnlyOnce=-1; internal bool Special; internal float ForkTime;
-    internal void OpenFork(Hero h,bool heart,string[]? forced=null)
-    {
-        Special=heart; List<Trait> list;
-        if(forced!=null) list=forced.Select(Tree.Get).Where(t=>!h.Gene.Has(t.Id)&&h.Gene.Obstacle(t)=="").ToList();
-        else if(heart) { var pool=Tree.All.Where(t=>!t.Flaw&&(t.Hidden||t.Recessive)&&!h.Gene.Has(t.Id)&&h.Gene.Bars(t)=="").OrderBy(_=>R.Next()).ToList(); list=pool.Take(3).ToList(); }
-        else
-        {
-            list=h.Gene.Fork(h.Lived,R,h.Refused);
-            // La voie vers la tribu ne dépend jamais de la seule chance.
-            foreach(var (id,day) in new[]{("doigts",3),("cerveau",4)}) if(Day>=day && list.Count>2 && !h.Gene.Has(id) && h.Gene.Obstacle(Tree.Get(id))=="" && !list.Any(t=>t.Id is "doigts" or "cerveau")) { list[^1]=Tree.Get(id); break; }
-        }
-        if(list.Count==0) { h.Fork=.2f; return; }
-        // Une carte sur trois peut être une occasion unique : la refuser la ferme pour toujours.
-        OnlyOnce=!heart&&forced==null&&R.Next(2)==0?R.Next(list.Count):-1; if(OnlyOnce>=0&&list[OnlyOnce].Id is "doigts" or "cerveau" or "dexterite") OnlyOnce=-1;
-        Forker=h; Cards=list; ForkTime=0; Now=State.Fork; Hud.Cursor=0; Sound.Play("grow",.7f,3);
-    }
-    internal void Choose(int i)
-    {
-        if(Forker is not {} h || (uint)i>=Cards.Count) return; var t=Cards[i];
-        if(OnlyOnce>=0&&OnlyOnce!=i) h.Refused.Add(Cards[OnlyOnce].Id);
-        if(Special) foreach(var n in t.Needs) if(!h.Gene.Has(n)) h.Gene.Acquire(n);
-        h.Gene.Acquire(t.Id); h.Fork=0; foreach(var d in t.From) h.Lived[(int)d]*=.45f; Codex.Traits.Add(t.Id);
-        foreach(var p in t.Parts) Known.Add(p);
-        var plan=h.Plan.Copy(); if(t.Parts.Length>0&&!t.Parts.Any(plan.Has)) { int before=plan.Cost; Graft(plan,t.Parts[0]); Dna+=Math.Max(0,plan.Cost-before); }
-        Dna+=8; float hp=h.Hp; h.Wear(plan); h.Hp=Math.Min(1,hp+.25f); if(Phase>=2&&Phase<3) Growth=Math.Min(1,Growth+.1f);
-        var syn=h.Gene.Synergies.Where(s=>s.A==t.Id||s.B==t.Id).ToList(); foreach(var s in syn) Codex.Synergies.Add(s.Name);
-        Forker=null; Now=State.Play; foreach(var x in Heroes) x.Pad.Swallow(); Fx.Burst(h.P,new("c9ffe9"),44,h.Size*.09f,h.Size*4,1.5f,1); Sound.Play("found",.8f,4);
-        Announce(syn.Count>0?$"Synergie : {syn[0].Name}":t.Name,syn.Count>0?syn[0].Text+".":t.Plus+"."); if(t.Power!="") h.Say($"{h.Pad.Name(Act.Power)} : {Hero.PowerNames[t.Power]}.",5); Codex.Save();
-        if(h.Index==0&&Home!=null) Home.Plan=h.Plan.Copy(); Kin.D=Heroes[0].Plan;
-    }
-
-    // ---- Mort et succession ----------------------------------------------------------------------
-    internal void Perish(Hero h,string cause)
-    {
-        if(h.Gone || Now==State.Over) return;
-        Fx.Burst(h.P,new("ffd9a0"),30,h.Size*.12f,h.Size*4,1.2f); Sound.Play("bad",.8f,3); Shudder(h.P,1); h.Death=cause; h.Deaths++; h.Song=null; h.Menu=null;
-        if(Phase<2)
-        {
-            if(--Clutch<0) { Finish(h); return; }
-            h.Hp=1; h.Hatch=0; h.LastHurt=99; Growth=Growth>=1?1:Math.Max(MathF.Floor(Growth*4)/4,Growth-.05f); Grace=7; h.P=Nest+new Vector3((h.Index*2-1)*h.Size,0,0); h.V=Vector3.Zero; h.Snap(); foreach(var b in Beasts) b.Forget(h);
-            h.Say(Clutch>0?$"Ton frère d’œuf prend la suite. Il en reste {Clutch}.":"Dernier œuf de la couvée. Prudence.",5); return;
-        }
-        // Le sac reste sur place, il faudra aller le rechercher.
-        foreach(var s in h.Bag.Slots.Append(h.cloth).Append(h.pouch).Append(h.light)) if(s!=null) { Spill(s,h.P+Vector3.Up*.5f); Drops[^1].Life=900; }
-        Tips.Add((h.P,"Ta dépouille",420)); for(int i=0;i<h.Bag.Slots.Count;i++) h.Bag.Slots[i]=null;
-        var heir=Beasts.Where(b=>b.Own&&b.Alive).OrderByDescending(b=>(b.Child?0:100)+b.Loyalty).FirstOrDefault();
-        if(heir==null && Eggs.Count>0) { var e=Eggs.OrderBy(e=>e.Time).First(); Eggs.Remove(e); e.Node.QueueFree(); heir=Hatchling(e); }
-        if(heir!=null) { Beasts.Remove(heir); float grown=heir.Child?Math.Clamp(heir.Size/Math.Max(.1f,heir.Adult),.45f,1):1; string name=heir.Name; var plan=heir.Fig.Plan.Copy(); plan.Emblem=h.Plan.Emblem; heir.Fig.Free(); h.Reborn(plan,heir.Gene,heir.P,grown); foreach(var b in Pack) { b.Friend=Heroes.Find(x=>!x.Gone)??h; b.Loyalty-=8; } Announce($"{name} prend la relève",$"{cause}. La lignée continue à la génération {heir.Gene.Generation}.",5); Grace=6; return; }
-        if(Home is {} t && t.People.Count(f=>f.Alive)>1)
-        {
-            var f=t.People.First(f=>f.Alive); t.People.Remove(f); f.Fig.Free(); var g=Genes.Cross(h.Gene,Kinds.First(k=>k.Land).Gene,R,++GeneId,h.Lived); foreach(var id in h.Gene.Expressed.Where(id=>Tree.Get(id).Branch==Branch.Esprit)) g.Copies[id]=3;
-            h.Reborn(t.Plan.Copy(),g,t.P+new Vector3(3,1,t.Radius+2),1); Announce("Un villageois prend ta place",$"{cause}. La tribu a perdu l’un des siens.",5); Grace=6; return;
-        }
-        if(Heroes.Any(x=>x!=h&&!x.Gone&&x.Hp>0)) { h.Gone=true; h.Hp=1; h.P=Heroes.First(x=>!x.Gone).P; Announce("Sans descendance","L’autre joueur doit faire naître un petit pour te ramener."); return; }
-        Finish(h);
-    }
-    internal (string Cause,int Day,int Generation,string[] Traits,int Lore,string Name) Epitaph;
-    void Finish(Hero h)
-    {
-        int before=Codex.Lore; Codex.Runs++; Codex.BestAge=Math.Max(Codex.BestAge,Phase<2?0:Day); Codex.BestGeneration=Math.Max(Codex.BestGeneration,h.Gene.Generation);
-        Epitaph=(h.Death,Day,h.Gene.Generation,h.Gene.Expressed.Where(id=>!Tree.Get(id).Flaw).Select(id=>Tree.Get(id).Name).ToArray(),before,h.Plan.Name);
-        Codex.Graves.Add($"{h.Plan.Name}, jour {Day}, génération {h.Gene.Generation} : {h.Death.ToLowerInvariant()}"); if(Codex.Graves.Count>12) Codex.Graves.RemoveAt(0); Codex.Save();
-        if(!Lab) try { System.IO.File.Delete(SavePath); } catch(Exception e) when(e is System.IO.IOException or UnauthorizedAccessException) { GD.PushWarning(e.Message); }
-        Now=State.Over; Hud.Cursor=0; h.Fig.Root.Visible=false; Sound.Play("boom",.45f,2);
-    }
-    void Orphan() { foreach(var h in Heroes) if(h.Gone) { var kid=Beasts.Find(b=>b.Own&&b.Alive&&b.Age>25); if(kid==null) continue; Beasts.Remove(kid); kid.Fig.Free(); h.Reborn(kid.Fig.Plan.Copy(),kid.Gene,kid.P,Math.Clamp(kid.Size/kid.Adult,.5f,1)); Announce($"{kid.Name} ramène le joueur {h.Index+1}","La lignée compte à nouveau deux héros."); } }
 
     // ---- Meute -----------------------------------------------------------------------------------
     internal List<Beast> Pack=>Beasts.Where(b=>b.Friend!=null).ToList();
@@ -424,6 +274,13 @@ public partial class Game
     {
         int n=0; foreach(var b in Pack) if(Heroes.Count==1||b.Friend==h) { b.Order=o; b.Post=b.P; n++; }
         if(o==Order.Follow||o==Order.Regroup) h.Target=null; h.Say(n==0?"Tu es seul.":$"{Beast.Orders[(int)o]}.",2); Sound.Play("note",1.6f+.1f*(int)o); Sound.Play("note",2+.1f*(int)o,-3); Fx.Burst(h.P+Vector3.Up*h.Size,new("fff2a8"),8,h.Size*.05f,h.Size*2,.6f,1);
+    }
+    // Ce qu’un éclaireur remarque autour de lui. Chaque trouvaille devient un repère sur la carte.
+    internal List<string> Survey(Vector3 p)
+    {
+        var news=new List<string>(); void Mark(Vector3 at,string text,string say) { if(Tips.Any(t=>t.Text==text&&t.P.DistanceTo(at)<60)) return; if(Tips.Count>40) Tips.RemoveAt(0); Tips.Add((at,text,900)); news.Add(say); }
+        foreach(var q in Land.Near(p,32)) { if(Terrain.Below(q.P)) continue; var (text,say)=q.Kind switch { PropKind.Ore=>("Filon de cuivre","un filon de cuivre"),PropKind.Shard=>("Cristaux","des cristaux"),PropKind.Kapok=>("Kapoks","des kapoks à ambre"),PropKind.Obsidian=>("Obsidienne","de l’obsidienne"),_=>("","") }; if(text!="") Mark(q.P,text,say); }
+        foreach(var g in Land.Gates) if(g.Top.DistanceTo(p)<45) Mark(g.Top,"Grotte","une grotte"); foreach(var k in Kinds) if(k.Titan&&k.Pop>=1&&!Terrain.Below(k.Nest)&&k.Nest.DistanceTo(p)<70) Mark(k.Nest,k.Title,$"un titan, {k.Title}"); foreach(var t in Towns) if(!t.Mine&&t.P.DistanceTo(p)<60) Mark(t.P,t.Name,$"le peuple {t.Name}"); return news;
     }
     internal void Scout(Beast b)
     {
