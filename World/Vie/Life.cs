@@ -24,7 +24,7 @@ public partial class Game
     internal readonly List<Bolt> Bolts=new();
     internal readonly List<Alarm> Alarms=new();
     internal readonly List<(Vector3 P,string Text,float Life)> Tips=new();
-    float ecology=6,winter,quake;
+    float ecology=6,winter,autumn,quake;
     readonly Color[] haze={new("a9cfdd"),new("a9cfdd")}; readonly float[] thick={.0014f,.0014f};
 
     static readonly float[] SeasonHeat={0,7,-2,-12};
@@ -66,7 +66,7 @@ public partial class Game
     {
         Pulse=Math.Max(0,Pulse-dt*.8f); Land.Echo(Pulse);
         Overcast=Mathf.Lerp(Overcast,Weather is "pluie" or "orage" or "blizzard"||Event=="eruption"?1:0,Math.Min(1,dt*.5f));
-        winter=Mathf.Lerp(winter,Phase>=2&&Season==3?1:0,Math.Min(1,dt*.15f)); Land.Winter(winter);
+        winter=Mathf.Lerp(winter,Phase>=2&&Season==3?1:0,Math.Min(1,dt*.15f)); autumn=Mathf.MoveToward(autumn,Phase<2?0:Season==2?1:Season==3?.55f:0,dt*.02f); Land.Dress(winter,autumn);
         for(int i=Tips.Count-1;i>=0;i--) { var t=Tips[i]; t.Life-=dt; if(t.Life<=0) Tips.RemoveAt(i); else Tips[i]=t; }
         Fly(dt); Ring(dt);
         if(Phase<2) { Weather=""; Event=""; return; }

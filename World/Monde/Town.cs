@@ -145,7 +145,7 @@ internal sealed class Folk : ITarget
         foreach(var t in G.Towns) t.Block(ref P,Size*.5f);
         float floor=G.Land.Ground(P)+Fig.Stand*Size,top=Terrain.Sea(P)-Size*.1f;
         P.Y=Math.Max(floor,top);
-        Fig.Animate(dt,pace,top>floor);
+        Fig.Extent(Size); Fig.Animate(dt,pace,top>floor);
         Fig.Root.Transform=new(new Basis(Vector3.Up,Heading).Scaled(Vector3.One*Size),P);
     }
     void Bite(ITarget t)

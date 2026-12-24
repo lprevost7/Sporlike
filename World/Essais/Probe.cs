@@ -98,6 +98,7 @@ public partial class Probe : Node
         G.Blind=true;
         if(On("titre")) { await Wait(30); await Shot("titre"); G.Now=Game.State.Origin; await Shot("origines"); }
         G.Begin(1); Me.Pad.BotMove=new(.4f,-1); G.Safe=true;
+        if(On("corps")) await Gallery();
         if(On("goutte")) { await Wait(60); await Shot("goutte"); }
         if(On("editeur")) { G.Dna=200; foreach(var p in Design.Catalog) if(p.Id is "patte" or "pince" or "machoire" or "bec" or "nageoire") G.Known.Add(p.Id); G.OpenEditor(Me,false); await Wait(20); await Shot("editeur"); G.Edit!.Tab=4; G.Edit.D=Design.Wild(new(4),true,0,false); await Wait(10); await Shot("editeur2"); G.CloseEditor(false); }
         if(On("lagon")) { G.Cross(1); await Wait(40); await Shot("bifurcation0"); G.Choose(0); await Wait(120); await Shot("lagon"); }
@@ -120,11 +121,31 @@ public partial class Probe : Node
             await Do("repos",Vector2.Zero,30); await Do("marche",new(0,-1),26); await Do("course",new(0,-1),26,Act.Dash); await Do("saut",new(0,-1),9,Act.Jump); h.Give("lance",1,1,true); await Do("attaque",Vector2.Zero,3,Act.Attack);
             var bush=G.Land.Near(h.P,80).Where(p=>p.Kind==PropKind.Bush&&!p.Gone).OrderBy(p=>p.P.DistanceTo(h.P)).First(); h.P=bush.P+new Vector3(0,1.4f,1.9f); h.Heading=h.Yaw=0; h.Snap(); await Wait(14); await Do("recolte",Vector2.Zero,4,Act.Attack); h.Give("manteau",1,1,true); h.cloth=h.Bag.One(h.Bag.Slots.FindIndex(s=>s?.Id=="manteau")); h.pouch=new(){Id="sac"}; h.Refresh(); h.light=new(){Id="torche"}; await Do("tenue",Vector2.Zero,16); h.light=null; h.cloth=new(){Id="cuirasse"}; h.pouch=new(){Id="hotte"}; await Do("tenue2",Vector2.Zero,16); h.cloth=new(){Id="cape"}; h.pouch=new(){Id="sacoche"}; await Do("tenue3",new(0,-1),16); h.cloth=null; h.Fatigue=80; h.LastHurt=99; h.Sleep(); await Wait(40); Side(); await Shot("g_sommeil"); h.Asleep=false; h.Warm=-90; await Do("gel",Vector2.Zero,30); h.Warm=0; h.Burning=3; await Do("feu",Vector2.Zero,6); h.Burning=0;
         }
+        if(On("saisons")) { await Land(Biome.Forest); G.Card=default; while(G.Season!=2) G.Pass(); await Wait(500); G.Card=default; await Shot("automne"); while(G.Season!=3) G.Pass(); await Wait(700); G.Card=default; await Shot("hiver"); while(G.Season!=0) G.Pass(); await Wait(300); }
         if(On("nuit")) { await Land(Biome.Forest); G.Skip(.62f); Me.light=new(){Id="torche"}; await Wait(40); await Shot("nuit"); Me.light=null; }
         if(On("cite")) { await Camp(3); await Wait(260); await Shot("cite"); G.OpenPanel(Me,4); await Wait(3); await Shot("carnet4"); G.ClosePanel(); }
         if(On("vol")) { if(G.Home==null) await Camp(5); else G.Home.SetLevel(5); G.Launch(Me); await Wait(110); await Shot("decollage"); }
         if(On("duo")) { G.Begin(2); G.Cross(1); G.Choose(0); G.Cross(2); G.Choose(0); foreach(var h in G.Heroes) { h.Wear(Design.Wild(new(4+h.Index*5),true,h.Index==0?0:1,false)); h.P=G.Land.On(h.Index*3,-108)+Vector3.Up*2; h.Snap(); h.Pad.BotMove=new(0,-.3f); h.Give("bois",4,1,true); } await Wait(120); await Shot("duo"); G.Now=Game.State.Pause; await Shot("pause"); G.Now=Game.State.Play; }
         if(On("fin")) { G.Now=Game.State.Play; Me.Gene.Acquire("carapace"); G.Beasts.RemoveAll(b=>{ if(b.Own) b.Fig.Free(); return b.Own; }); G.Eggs.Clear(); if(G.Heroes.Count>1) G.Partner(); if(G.Phase<2) { G.Cross(1); G.Choose(0); G.Cross(2); G.Choose(0); } G.Perish(Me,"Mort de froid"); await Wait(3); await Shot("fin"); }
+    }
+
+    // Planche de modèles : les silhouettes sauvages, un petit, un vieillard, les états du corps.
+    async Task Gallery()
+    {
+        async Task Plate(string name,int cols,Vector2 cell,List<(Design D,Action<Figure> Set,float Yaw)> list,float zoom=1)
+        {
+            int rows=(list.Count+cols-1)/cols; var booth=new SubViewport{Size=new(1280,720),OwnWorld3D=true,Msaa3D=Viewport.Msaa.Msaa4X,RenderTargetUpdateMode=SubViewport.UpdateMode.Always}; AddChild(booth);
+            booth.AddChild(new DirectionalLight3D{RotationDegrees=new(-48,-32,0),LightEnergy=1.25f,LightColor=new("fff1d6"),ShadowEnabled=true});
+            var env=new Godot.Environment{BackgroundMode=Godot.Environment.BGMode.Color,BackgroundColor=new("7fa9a0"),AmbientLightSource=Godot.Environment.AmbientSource.Color,AmbientLightColor=new("9fc4dd"),AmbientLightEnergy=.55f,TonemapMode=Godot.Environment.ToneMapper.Filmic,TonemapWhite=2.2f};
+            var cam=new Camera3D{Projection=Camera3D.ProjectionType.Orthogonal,Size=rows*cell.Y/zoom,Environment=env}; booth.AddChild(cam); cam.LookAtFromPosition(new(0,1.2f,10),new(0,-.1f,0),Vector3.Up); ulong t0=Time.GetTicksMsec(); int tris=0;
+            var figs=new List<Figure>(); for(int i=0;i<list.Count;i++) { var f=new Figure(booth,list[i].D); figs.Add(f); f.Extent(3); tris+=((ArrayMesh)f.Shape.Mesh).SurfaceGetArrayIndexLen(0)/3; list[i].Set(f); f.Root.Position=new((i%cols-(cols-1)/2f)*cell.X,((rows-1)/2f-i/cols)*cell.Y,0); f.Root.Rotation=new(0,list[i].Yaw,0); }
+            GD.Print($"      {name} : {figs.Count} corps en {Time.GetTicksMsec()-t0} ms, {tris/figs.Count} triangles chacun"); for(int i=0;i<40;i++) { foreach(var f in figs) f.Animate(1/30f,f.Reach>5?0:f.Phase<0?0:.8f,!f.Plan.HasLegs); await Wait(1); } await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw); booth.GetTexture().GetImage().SavePng($"{folder}/{name}.png"); booth.QueueFree();
+        }
+        G.Blind=true; var land=Enumerable.Range(0,6).Select(i=>(Design.Wild(new(40+i),true,i,i%2==1),(Action<Figure>)(_=>{}),-2.1f)).ToList(); await Plate("corps_terre",3,new(3.4f,2.3f),land);
+        var sea=Enumerable.Range(0,5).Select(i=>(Design.Wild(new(60+i),false,i,i%2==0),(Action<Figure>)(_=>{}),-2f)).ToList(); sea.Add((Design.Germ(),_=>{},-2f)); await Plate("corps_eau",3,new(3.4f,1.9f),sea);
+        var d=Design.Wild(new(4),true,4,false); d.Name="Mboru"; Design G2(string id) { var c=d.Copy(); Game.Graft(c,id); return c; }
+        await Plate("corps_etats",4,new(2.2f,2.1f),new(){ (d,f=>f.Youth=1,-2.2f),(d,f=>f.Star=true,-2.2f),(d,f=>f.Old=1,-2.2f),(G2("toison"),f=>f.Frost=1,-2.2f),(d,f=>f.Sweat=1,-2.2f),(G2("griffe"),f=>f.Bloom=.5f,-2.2f),(G2("crocs"),f=>f.Jaw=4,-2.2f),(G2("voilure"),f=>{},-2.2f) });
+        await Plate("corps_face",3,new(1.5f,1.5f),new(){ (land[0].Item1,_=>{},Mathf.Pi+.5f),(land[1].Item1,_=>{},Mathf.Pi+.4f),(d,_=>{},Mathf.Pi+.45f) },1);
     }
 
     // ---- Partie complète jouée par les entrées -------------------------

@@ -5,7 +5,8 @@ using System.Collections.Generic;
 namespace Continuum;
 
 // Accumulateur de géométrie. Tout le monde est modelé par le code, sans fichier 3D.
-// Couleur alpha : 1 peau à motif, 0,75 peau unie, 0,5 lumineux, 0 couleur propre.
+// Couleur alpha : 1 tronc à motif, 0,86 membre, 0,75 peau unie, 0,5 lumineux, 0,38 œil, 0,25 membrane teintée, 0 couleur propre.
+// Sur la peau, la couleur porte des mesures : creux, part du membre, muqueuse.
 internal sealed class Draft
 {
     readonly List<Vector3> points=new(), normals=new();
@@ -91,9 +92,43 @@ internal sealed class Draft
         { int k=start+i*(sides+1)+j; Quad(k,k+1,k+sides+2,k+sides+1); }
     }
 
+    // Œil : une seule boule. L’iris, la pupille et les paupières sont peints par le shader à partir de l’angle au regard.
+    public void Globe(Vector3 center,float r,Vector3 gaze,Vector3 up,Color iris,bool slit)
+    {
+        var inv=At.Basis.Inverse(); gaze=(inv*gaze).Normalized(); up=inv*up; up=(up-gaze*up.Dot(gaze)).Normalized(); var right=gaze.Cross(up); if((At.Basis*right).Z>0) right=-right; var old=Tint; Tint=new(iris,slit?.40f:.36f);
+        const int rings=9,sides=16; int start=points.Count;
+        for(int i=0;i<=rings;i++) for(int j=0;j<=sides;j++)
+        {
+            float a=Mathf.Pi*.72f*i/rings,c=Mathf.Tau*j/sides; var n=gaze*Mathf.Cos(a)+(right*Mathf.Cos(c)+up*Mathf.Sin(c))*Mathf.Sin(a);
+            Add(center+n*r,n,new Vector2(Mathf.Cos(c),Mathf.Sin(c))*(a/(Mathf.Pi*.5f)),Move);
+        }
+        for(int i=0;i<rings;i++) for(int j=0;j<sides;j++) { int k=start+i*(sides+1)+j; Quad(k,k+1,k+sides+2,k+sides+1); }
+        Tint=old;
+    }
+
+    static Vector3[] Finer(Vector3[] p) { var r=new Vector3[(p.Length-1)*3+1]; for(int i=0;i<p.Length-1;i++) for(int k=0;k<3;k++) r[i*3+k]=Curve(p,i,k/3f); r[^1]=p[^1]; return r; }
+    // Masse de feuillage : une boule bosselée, plus sombre dessous, plus claire là où tombe la lumière.
+    public void Puff(Vector3 center,Vector3 size,int seed,int sides=12)
+    {
+        var own=Tint; int rings=sides*2/3,start=points.Count; float a0=seed*1.7f; var grid=new Vector3[rings+1,sides+1];
+        for(int i=0;i<=rings;i++) for(int j=0;j<=sides;j++)
+        {
+            float a=Mathf.Pi*i/rings,c=Mathf.Tau*(j%sides)/sides; Vector3 n=new(Mathf.Sin(a)*Mathf.Cos(c),Mathf.Cos(a),Mathf.Sin(a)*Mathf.Sin(c));
+            float bump=.10f*Mathf.Sin(n.X*3.4f+a0)*Mathf.Sin(n.Y*3.1f+a0*1.3f)+.10f*Mathf.Sin(n.Z*3.8f+a0*.7f)*Mathf.Cos(n.X*2.9f-a0)+.03f*Mathf.Sin(n.Y*5+n.Z*4+a0); grid[i,j]=center+n*(1+bump*1.6f)*size*(n.Y<-.35f?new Vector3(1,.72f,1):Vector3.One);
+        }
+        for(int i=0;i<=rings;i++) for(int j=0;j<=sides;j++)
+        {
+            var u=grid[i,(j+1)%sides]-grid[i,(j+sides-1)%sides]; var v=grid[Math.Min(rings,i+1),j]-grid[Math.Max(0,i-1),j]; var n=v.Cross(u); if(n.LengthSquared()<1e-8f) n=i==0?Vector3.Up:Vector3.Down; n=n.Normalized(); if(n.Dot(grid[i,j]-center)<0) n=-n;
+            float lit=Mathf.Clamp(.5f+(grid[i,j].Y-center.Y)/size.Y*.5f,0,1); Tint=new(own.R*(.52f+.62f*lit),own.G*(.55f+.58f*lit),own.B*(.62f+.4f*lit),own.A); Add(grid[i,j],n,new(.5f,n.Y),Move);
+        }
+        for(int i=0;i<rings;i++) for(int j=0;j<sides;j++) { int k=start+i*(sides+1)+j; Quad(k,k+1,k+sides+2,k+sides+1); }
+        Tint=own;
+    }
+
     // Voile mince tendue entre une racine et un bord libre.
     public void Sheet(Vector3[] root,Vector3[] edge,float kind,float swing,int ribs=3)
     {
+        if(kind>0 && root.Length>2) (root,edge)=(Finer(root),Finer(edge));
         int n=root.Length,start=points.Count;
         Vector3 normal=(root[^1]-root[0]).Cross(edge[n/2]-root[n/2]).Normalized();
         if(normal==Vector3.Zero) normal=Vector3.Up;
@@ -101,7 +136,7 @@ internal sealed class Draft
             for(int j=0;j<=ribs;j++)
             {
                 float t=j/(float)ribs;
-                Add(root[i].Lerp(edge[i],t)+normal*Mathf.Sin(t*Mathf.Pi)*.012f,normal,new(t,1),new(kind,swing*t));
+                Add(root[i].Lerp(edge[i],t)+normal*Mathf.Sin(t*Mathf.Pi)*.012f,normal,new(t,i/(n-1f)+(kind>0?10:0)),new(kind,swing*t));
             }
         for(int i=0;i<n-1;i++) for(int j=0;j<ribs;j++)
         { int k=start+i*(ribs+1)+j; Quad(k,k+1,k+ribs+2,k+ribs+1); }

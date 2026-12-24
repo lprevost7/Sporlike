@@ -3,7 +3,7 @@ render_mode cull_disabled;
 uniform float planet = 5000.;
 uniform float cave = 0.;
 uniform float pulse = -1.; uniform vec3 source = vec3(0.); // onde d’écholocalisation
-uniform float snow = 0.; // l’hiver blanchit la surface
+uniform float snow = 0.; uniform float autumn = 0.; // l’automne roussit l’herbe, l’hiver blanchit la surface
 varying vec4 land;
 varying vec3 w; varying float h; varying vec3 up;
 float hash(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
@@ -23,6 +23,7 @@ void fragment(){
 	// Les biomes sombres ont des rives de vase ou de cendre, pas de sable clair.
 	sand=mix(land.rgb*(.9+.4*m)+.03,sand,smoothstep(.27,.36,dot(land.rgb,vec3(.3,.59,.11))));
 	vec3 grass=land.rgb*(.72+.55*n+.22*m);
+	float green=smoothstep(.02,.10,land.g-max(land.r,land.b)); grass=mix(grass,vec3(.62,.47,.20)*(.55+.6*n),autumn*green*(.30+.45*n));
 	vec3 rock=mix(vec3(.30,.27,.27),vec3(.52,.46,.42),m)*mix(vec3(1.),land.rgb*1.7,.35);
 	vec3 c;
 	if(cave>.5) c=land.rgb*(.7+.6*m)*(.75+.35*up.y);

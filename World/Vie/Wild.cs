@@ -392,7 +392,7 @@ internal sealed class Beast : ITarget
             P.Y=Mathf.Lerp(P.Y,Math.Max(floor,top),Math.Min(1,dt*14)); wet=top>floor;
             foreach(var t in G.Towns) t.Block(ref P,Size); G.Wall(ref P,Size,Friend!=null);
         }
-        Fig.Animate(dt,new Vector2(V.X,V.Z).Length()/Math.Max(.05f,Size),wet);
+        Fig.Youth=Child?1-Age/150:0; Fig.Extent(Size); Fig.Animate(dt,new Vector2(V.X,V.Z).Length()/Math.Max(.05f,Size),wet);
         float lean=wet?Mathf.Clamp(V.Y/Math.Max(.1f,speed),-.6f,.6f):0;
         Fig.Root.Transform=new((new Basis(Vector3.Up,Heading)*new Basis(Vector3.Right,lean)).Scaled(Vector3.One*Size),P);
     }

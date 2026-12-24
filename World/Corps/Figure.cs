@@ -18,36 +18,46 @@ internal interface ITarget
 // Corps affiché d’un être vivant ou d’un vaisseau. L’animation se fait dans le shader.
 internal sealed class Figure
 {
-    static readonly Dictionary<Design,(ArrayMesh Mesh,float Stand)> cache=new();
+    sealed record Cast(ArrayMesh Near,ArrayMesh Far,float Stand);
+    static readonly Dictionary<Design,Cast> cache=new();
     public readonly Node3D Root=new();
     public readonly MeshInstance3D Shape=new();
+    // Silhouette allégée : elle remplace le corps au loin et porte toujours son ombre.
+    readonly MeshInstance3D distant=new(){CastShadow=GeometryInstance3D.ShadowCastingSetting.Off},shade=new(){CastShadow=GeometryInstance3D.ShadowCastingSetting.ShadowsOnly};
     public readonly ShaderMaterial Skin=Terrain.Material("creature");
     public Design Plan=null!;
-    public float Stand,Phase,Flash,Jaw,Reach,Sleep,Wound,Hide,Frost,Burn,Squash;
+    public float Stand,Phase,Flash,Jaw,Reach,Sleep,Wound,Hide,Frost,Sweat,Burn,Squash,Youth,Old,Bloom=2;
     // Regard voulu : x lacet, y tangage. Nibble abaisse la tête pour manger ou récolter.
     public Vector2 Look; public float Nibble; public bool Star;
-    float gait,swim,asleep; Vector2 gaze; int style; float neck;
+    float gait,swim,asleep,lids,wink=2,reachOut; Vector2 gaze; int style;
 
     public Figure(Node parent,Design d,bool shared=false)
     {
-        Root.AddChild(Shape);
-        parent.AddChild(Root);
-        Shape.MaterialOverride=Skin;
+        Root.AddChild(Shape); Root.AddChild(distant); Root.AddChild(shade); parent.AddChild(Root);
+        Shape.CastShadow=GeometryInstance3D.ShadowCastingSetting.Off;
+        foreach(var m in new[]{Shape,distant,shade}) m.MaterialOverride=Skin;
         Wear(d,shared);
     }
     public void Wear(Design d,bool shared=false)
     {
-        Plan=d;
-        if(shared)
-        {
-            if(!cache.TryGetValue(d,out var entry)) cache[d]=entry=(Sculptor.Build(d),Sculptor.Stand(d));
-            Shape.Mesh=entry.Mesh; Stand=entry.Stand;
-        }
-        else { Shape.Mesh=Sculptor.Build(d); Stand=Sculptor.Stand(d); }
+        Plan=d; Cast cast;
+        if(shared) { if(!cache.TryGetValue(d,out cast!)) cache[d]=cast=Mould(d); } else cast=Mould(d);
+        Shape.Mesh=cast.Near; distant.Mesh=shade.Mesh=cast.Far; Stand=cast.Stand;
         int legs=d.Legs; style=d.Has("sauteuse")?3:d.Has("insecte")&&legs>=4?2:legs is 1 or 2?1:0;
-        var spine=new List<Bone>(d.Spine); spine.Sort((a,b)=>a.Z.CompareTo(b.Z)); neck=spine[1].Z+.06f;
-        Skin.SetShaderParameter("style",(float)style); Skin.SetShaderParameter("neck",neck);
+        var spine=d.Spine.OrderBy(b=>b.Z).ToList();
+        Skin.SetShaderParameter("style",(float)style); Skin.SetShaderParameter("neck",spine[1].Z+.06f); Skin.SetShaderParameter("nape",spine[1].Y);
+        Skin.SetShaderParameter("coat",d.Has("toison")?2f:d.Has("insecte")?3f:d.Has("plaque")||d.Has("epine")||d.Has("prisme")||d.Has("massue")?1f:0f);
+        Skin.SetShaderParameter("brow",d.Has("crocs")||d.Has("machoire")||d.Has("griffe")?1f:0f);
         Paint();
+    }
+    static Cast Mould(Design d)=>new(Sculptor.Build(d),Sculptor.Build(d,Sculptor.Coarse),Sculptor.Stand(d));
+    // Retouche en cours dans l’éditeur : une maille plus large suit la main, la peau fine revient ensuite.
+    public void Sketch(Design d) { Plan=d; Shape.Mesh=Sculptor.Build(d,Sculptor.Quick); Stand=Sculptor.Stand(d); }
+    // Distance à laquelle la silhouette allégée prend le relais.
+    public void Extent(float size)
+    {
+        if(Math.Abs(size-reachOut)<reachOut*.06f) return; reachOut=size; float far=size*17;
+        Shape.VisibilityRangeEnd=far; Shape.VisibilityRangeEndMargin=size; distant.VisibilityRangeBegin=far; distant.VisibilityRangeBeginMargin=size;
     }
     public void Paint()
     {
@@ -57,29 +67,30 @@ internal sealed class Figure
         Skin.SetShaderParameter("pattern",Plan.Pattern);
         Skin.SetShaderParameter("emblem",Star?new Color(new Color(Plan.Emblem),1):new Color(0,0,0,0));
     }
+    // Seules les valeurs qui changent partent vers la carte graphique.
+    readonly Dictionary<string,float> sent=new();
+    void Send(string name,float v) { if(sent.TryGetValue(name,out float old) && Math.Abs(old-v)<.002f) return; sent[name]=v; Skin.SetShaderParameter(name,v); }
     // pace : vitesse rapportée à la taille du corps.
     public void Animate(float dt,float pace,bool water)
     {
         float k=Math.Min(1,dt*7);
         // Marche, trot puis course : l’amplitude monte avant la cadence.
-        gait=Mathf.Lerp(gait,water ? 0 : Mathf.Clamp(pace*.42f,0,1.35f),k);
+        gait=Mathf.Lerp(gait,water ? 0 : Mathf.Clamp(pace*.46f,0,1.35f),k);
         swim=Mathf.Lerp(swim,water ? .35f+Mathf.Clamp(pace*.22f,0,1) : .05f,k);
-        Phase+=dt*(water ? 3+pace*1.7f : asleep>.5f ? .4f : 1+pace*(style switch { 1=>2.7f,2=>3.8f,3=>2.3f,_=>3.1f }));
+        Phase+=dt*(water ? 3+pace*1.7f : asleep>.5f ? .4f : 1+pace*(style switch { 1=>3.2f,2=>4f,3=>2.4f,_=>3.8f }));
         if(Phase>62.831852f) Phase-=62.831852f;
-        asleep=Mathf.Lerp(asleep,Sleep,Math.Min(1,dt*2.5f)); Squash=Math.Max(0,Squash-dt*5); Nibble=Math.Max(0,Nibble-dt*1.6f);
+        asleep=Mathf.Lerp(asleep,Sleep,Math.Min(1,dt*2.5f)); Squash=Math.Max(0,Squash-dt*5); Nibble=Math.Max(0,Nibble-dt*1.6f); Bloom=Math.Min(2,Bloom+dt*.8f);
         var want=Look; if(Nibble>0) want.Y=-.9f*Mathf.Sin(Math.Min(1,Nibble)*Mathf.Pi)-.15f; if(asleep>.3f) want=new(.35f,-.55f);
         gaze=gaze.Lerp(want,Math.Min(1,dt*7));
         Flash=Math.Max(0,Flash-dt*4); Jaw=Math.Max(0,Jaw-dt*3.2f); Reach=Math.Max(0,Reach-dt*3.5f);
-        Skin.SetShaderParameter("phase",Phase);
-        Skin.SetShaderParameter("gait",gait);
-        Skin.SetShaderParameter("swim",swim);
-        Skin.SetShaderParameter("look",new Vector3(gaze.X,gaze.Y,0));
-        Skin.SetShaderParameter("sleep",asleep); Skin.SetShaderParameter("wound",Wound); Skin.SetShaderParameter("hide",Hide);
-        Skin.SetShaderParameter("frost",Frost); Skin.SetShaderParameter("burn",Burn); Skin.SetShaderParameter("squash",Squash);
-        Skin.SetShaderParameter("flash",Flash);
-        Skin.SetShaderParameter("jaw",Mathf.Sin(Mathf.Min(1,Jaw)*Mathf.Pi)+.12f);
-        Skin.SetShaderParameter("reach",Mathf.Sin(Mathf.Min(1,Reach)*Mathf.Pi));
+        // Les paupières battent, deux fois de suite parfois, et se ferment au sommeil.
+        wink-=dt; if(wink<-.16f) wink=(Phase*7.3f+Heading())%1<.2f?.12f:1.6f+(Phase*3.7f+Heading())%1*3.4f; lids=Mathf.MoveToward(lids,wink<0?1:Math.Max(Math.Max(asleep>.4f?1:0,Flash>.4f?.8f:0),Math.Clamp(Old*.3f,0,.3f)),dt*13);
+        Send("phase",Phase); Send("gait",gait); Send("swim",swim); Send("sleep",asleep); Send("wound",Wound); Send("hide",Hide); Send("frost",Frost); Send("sweat",Sweat); Send("burn",Burn); Send("squash",Squash); Send("flash",Flash);
+        Send("youth",Youth); Send("old",Old); Send("blink",lids); Send("bloom",Bloom);
+        Send("jaw",Mathf.Sin(Mathf.Min(1,Jaw)*Mathf.Pi)+.06f); Send("reach",Mathf.Sin(Mathf.Min(1,Reach)*Mathf.Pi));
+        if(gaze.DistanceSquaredTo(shown)>1e-6f) { shown=gaze; Skin.SetShaderParameter("look",new Vector3(gaze.X,gaze.Y,0)); }
     }
+    Vector2 shown=new(9,9); float Heading()=>Math.Abs(Root.Rotation.Y)*3.1f;
     // Vêtement et sac se voient sur le corps.
     string garment="",load=""; MeshInstance3D? pack;
     public void Dress(string? cloth,string? pouch)
@@ -96,7 +107,7 @@ internal sealed class Figure
             var m=Terrain.Material("solid"); m.SetShaderParameter("top",1000f); var b=Plan.Spine.OrderBy(b=>Math.Abs(b.Z-.16f)).First();
             pack=new(){Mesh=Models.Of(pouch),MaterialOverride=m,Position=new(0,b.Y+b.R*.86f,b.Z),Scale=Vector3.One*(pouch=="sacoche"?.62f:pouch=="sac"?.85f:1.1f),Rotation=new(-.25f,0,0)}; Root.AddChild(pack);
         }
-        if(pack!=null) { pack.Visible=Hide<.3f; pack.Position=pack.Position with { Y=pack.Position.Y }; }
+        if(pack!=null) pack.Visible=Hide<.3f;
     }
     // Le corps s’affaisse au sommeil.
     public float Slump=>asleep*.5f;

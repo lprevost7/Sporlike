@@ -257,7 +257,7 @@ internal sealed partial class Hero : ITarget
             var axis=Vector3.Up.Cross(n);
             if(axis.Length()>.02f) basis=new Basis(axis.Normalized(),Math.Min(.45f,Vector3.Up.AngleTo(n)*.7f))*basis;
         }
-        Fig.Wound=Fracture>0?1:Hp<.3f?.5f:0; Fig.Frost=Math.Clamp((-Warm-45)/40,0,1); Fig.Burn=Burning>0?1:0;
+        Fig.Wound=Fracture>0?1:Hp<.3f?.5f:0; Fig.Frost=Math.Clamp((-Warm-30)/55,0,1); Fig.Sweat=Math.Clamp((Warm-30)/55,0,1); Fig.Youth=Grown<1?Math.Clamp((1-Grown)/.55f,0,1):0; Fig.Extent(Size); Fig.Burn=Burning>0?1:0;
         Fig.Hide=Mathf.Lerp(Fig.Hide,Gene.Has("camouflage")&&Noise<.45f?.42f:0,Math.Min(1,dt*3));
         Fig.Root.Transform=new(basis.Scaled(Vector3.One*Size*show),P-Vector3.Up*Fig.Slump*Fig.Stand*Size);
         Fig.Root.Visible=Craft==null && !Gone;
