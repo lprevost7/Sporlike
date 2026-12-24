@@ -26,7 +26,8 @@ internal sealed class Folk : ITarget
     public enum Task { Idle, Go, Work, Back, Build, Follow, Raid, Trade }
     public Task Now;
     public int Good=-1,Load;
-    public Hero? Lead;
+    public Hero? Lead; public string Name="";
+    public string Craft=>Now switch { Task.Build=>"Bâtisseur",Task.Follow or Task.Raid=>"Guerrier",Task.Trade=>"Marchand",Task.Idle=>"Oisif",_=>Good switch { 0=>"Cueilleur",1=>"Bûcheron",2=>"Carrier",3=>"Forgeron",_=>"Conteur" } };
     Prop? prop; House? house;
     Vector3 goal; float time,bite;
     readonly MeshInstance3D crate;
@@ -45,7 +46,7 @@ internal sealed class Folk : ITarget
     public void Hurt(float damage,Vector3 from,Hero? by)
     {
         if(!Alive) return;
-        Hp-=damage/(26*MathF.Pow(Size,1.2f)*(1+Fig.Plan.Totals.Guard*.1f+Home.Level*.12f));
+        Hp-=damage/(26*MathF.Pow(Size,1.2f)*(1+Fig.Plan.Totals.Guard*.1f+Home.Level*.12f)*(Home.Techs.Contains("medecine")?1.5f:1));
         Fig.Flash=1; P+=(P-from).Normalized()*.3f;
         G.Fx.Burst(P,new("ff7a66"),6,Size*.06f,Size*2);
         if(by!=null && !Home.Mine && Now!=Task.Raid) { Home.Mood=Math.Max(-60,Home.Mood-8); Now=Task.Raid; goal=by.P; }
@@ -68,7 +69,7 @@ internal sealed class Folk : ITarget
         else
         {
             if(Good>2) { Now=Task.Idle; time=2; Good=-1; return; }
-            prop=G.Land.Props.Where(p=>!p.Gone && Town.Gives(p.Kind)==Good && p.P.DistanceTo(Home.P)<150).OrderBy(p=>p.P.DistanceSquaredTo(Home.P)*(1+.7f*G.R.NextSingle())).FirstOrDefault();
+            prop=G.Land.Near(Home.P,125).Where(p=>Town.Gives(p.Kind)==Good && !Terrain.Below(p.P)).OrderBy(p=>p.P.DistanceSquaredTo(Home.P)*(1+.7f*G.R.NextSingle())).FirstOrDefault();
             if(prop==null) { Now=Task.Idle; time=3; Good=-1; return; }
             goal=Around(prop.P,1.4f);
         }
@@ -78,7 +79,7 @@ internal sealed class Folk : ITarget
 
     public void Step(float dt)
     {
-        bite-=dt; time-=dt;
+        bite-=dt; time-=dt; if(Hp<1) Hp=Math.Min(1,Hp+dt*(Home.Techs.Contains("medecine")?.03f:.008f));
         float pace=0;
         bool Walk(Vector3 to,float close,float quick=1)
         {
@@ -109,7 +110,7 @@ internal sealed class Folk : ITarget
                 Fig.Reach=Math.Max(Fig.Reach,Mathf.PosMod(time,.8f)>.75f?1:0);
                 if(time>0) break;
                 if(Good==3) { if(Home.Stock[2]<2) { Choose(); break; } Home.Stock[2]-=2; }
-                Load=(house!=null?3:2)+Home.Level/2;
+                Load=(house!=null?3:2)+Home.Level/2+Home.Bonus(Good)-(Good==0&&G.Season==3?1:0);
                 if(prop!=null && ++prop.Hits>=5) G.Land.Fell(prop,90);
                 Show(); Now=Task.Back;
                 break;
@@ -205,7 +206,14 @@ internal sealed class Town : ITarget
         g.Land.Clear(p,mine?9:20);
         Dress();
     }
-    public static int Gives(PropKind k)=>k switch { PropKind.Bush=>0,PropKind.Tree or PropKind.Palm or PropKind.Pine=>1,PropKind.Boulder=>2,PropKind.Ore=>3,_=>-1 };
+    public readonly HashSet<string> Techs=new();
+    public static readonly (string Id,string Name,string Text,int Cost,int Level)[] Arts={
+        ("outillage","Outillage","Bois et pierre : +1 par trajet",12,1),("irrigation","Irrigation","Vivres : +2 par trajet",14,1),("elevage","Élevage","Naissances deux fois plus rapides",20,2),
+        ("ecriture","Écriture","Savoir : +1 par trajet",18,2),("medecine","Médecine","Habitants plus solides, qui guérissent",22,2),("rempart","Rempart","Les tours frappent deux fois plus fort",24,2),("metallurgie","Métallurgie","Métal : +2 par fonte",32,3)};
+    public int Bonus(int good)=>good switch { 0=>Techs.Contains("irrigation")?2:0,1 or 2=>Techs.Contains("outillage")?1:0,3=>Techs.Contains("metallurgie")?2:0,4=>Techs.Contains("ecriture")?1:0,_=>0 };
+    public string Study(string id) { var a=Arts.First(a=>a.Id==id); if(Techs.Contains(id)) return "Acquis"; if(Level<a.Level) return $"Âge requis : {Ages[a.Level]}"; if(Stock[4]<a.Cost) return $"{Stock[4]}/{a.Cost} savoir"; return ""; }
+    public void Learn(string id) { if(Study(id)!="") return; Stock[4]-=Arts.First(a=>a.Id==id).Cost; Techs.Add(id); G.Legacy[2]+=3; G.Sound.Play("found",1,2); }
+    public static int Gives(PropKind k)=>k switch { PropKind.Bush or PropKind.Shroom or PropKind.Cactus or PropKind.FrostBush or PropKind.Root=>0,PropKind.Tree or PropKind.Palm or PropKind.Pine or PropKind.Kapok or PropKind.Mangrove or PropKind.DeadTree=>1,PropKind.Boulder=>2,PropKind.Ore=>3,_=>-1 };
 
     public void Hurt(float damage,Vector3 from,Hero? by)
     {
@@ -380,7 +388,7 @@ internal sealed class Town : ITarget
         birth-=dt;
         if(birth<=0 && People.Count<Room && Stock[0]>=6)
         {
-            birth=11; Stock[0]-=4;
+            birth=Techs.Contains("elevage")?6:12; Stock[0]-=4;
             Join(P+new Vector3(G.F(-2,2),0,Radius));
             G.Fx.Burst(P+Vector3.Up*2,new("ffd1e0"),12,.12f,3);
             G.Float(P+Vector3.Up*4,"Naissance",new("ffd1e0"));
@@ -392,7 +400,7 @@ internal sealed class Town : ITarget
                 if(h.Kind!=6 || !h.Ready) continue;
                 var foe=G.Raiders.Find(r=>r.Alive && r.P.DistanceTo(h.P)<26);
                 if(foe==null) continue;
-                shot=1.3f; foe.Hurt(20,h.P,null);
+                shot=1.3f; foe.Hurt(Techs.Contains("rempart")?44:20,h.P,null);
                 G.Fx.Burst(foe.P+Vector3.Up,new("ffe27a"),8,.12f,3); G.Sound.Play("laser",.6f,-4);
             }
     }

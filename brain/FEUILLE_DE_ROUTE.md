@@ -1,5 +1,13 @@
 # Sporlike — feuille de route
 
+## Passe 3.0 · Évolution et survie · livrée
+
+Demande de départ : le jeu ressemblait trop à Spore. Il lui faut une identité propre, entre évolution, survie, fabrication et partie sans filet, avec une meute puis une tribu qui se méritent.
+
+- Principe retenu : ce que la créature vit devient ce qu’elle est. Les mutations viennent du vécu et des parents, plus d’une dépense d’ADN. L’ADN ne paie que la forme du corps.
+- La goutte et le lagon deviennent un prologue. La cité et l’espace restent la fin de partie.
+- Suites possibles : d’autres îles à rejoindre, l’élevage de lignées parallèles, des bâtiments de tribu propres à chaque milieu, l’échange de créatures entre joueurs.
+
 ## Passe 2.0 · Monde continu · livrée
 
 Demande de départ : des phases claires à des échelles différentes, un joueur actif du début à la fin, un éditeur, le retour possible dans l’eau et le jeu à deux en local.

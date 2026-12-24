@@ -10,15 +10,15 @@ public enum Group { Mouth, Eye, Fin, Leg, Arm, Guard, Charm, Hull, Drive, Tool }
 
 public struct Stats
 {
-    public float Swim,Walk,Attack,Guard,Charm,Sense,Jump,Glide,Work,Plant,Meat;
+    public float Swim,Walk,Attack,Guard,Charm,Sense,Jump,Glide,Work,Plant,Meat,Dig,Cold,Night,Balance;
     // Vaisseau
     public float Thrust,Turn,Beam,Tank;
     public static Stats operator*(Stats a,float k)=>new() {
         Swim=a.Swim*k,Walk=a.Walk*k,Attack=a.Attack*k,Guard=a.Guard*k,Charm=a.Charm*k,Sense=a.Sense*k,Jump=a.Jump*k,Glide=a.Glide*k,
-        Work=a.Work*k,Plant=a.Plant,Meat=a.Meat,Thrust=a.Thrust*k,Turn=a.Turn*k,Beam=a.Beam*k,Tank=a.Tank*k };
+        Work=a.Work*k,Plant=a.Plant,Meat=a.Meat,Dig=a.Dig*k,Cold=a.Cold*k,Night=a.Night*k,Balance=a.Balance*k,Thrust=a.Thrust*k,Turn=a.Turn*k,Beam=a.Beam*k,Tank=a.Tank*k };
     public static Stats operator+(Stats a,Stats b)=>new() {
         Swim=a.Swim+b.Swim,Walk=a.Walk+b.Walk,Attack=a.Attack+b.Attack,Guard=a.Guard+b.Guard,Charm=a.Charm+b.Charm,
-        Sense=a.Sense+b.Sense,Jump=a.Jump+b.Jump,Glide=a.Glide+b.Glide,Work=a.Work+b.Work,Plant=a.Plant+b.Plant,Meat=a.Meat+b.Meat,
+        Sense=a.Sense+b.Sense,Jump=a.Jump+b.Jump,Glide=a.Glide+b.Glide,Work=a.Work+b.Work,Plant=a.Plant+b.Plant,Meat=a.Meat+b.Meat,Dig=a.Dig+b.Dig,Cold=a.Cold+b.Cold,Night=a.Night+b.Night,Balance=a.Balance+b.Balance,
         Thrust=a.Thrust+b.Thrust,Turn=a.Turn+b.Turn,Beam=a.Beam+b.Beam,Tank=a.Tank+b.Tank };
 }
 
@@ -51,39 +51,55 @@ public sealed class Design
     public string Belly { get; set; }="fff3d0";
     public string Mark { get; set; }="e2673a";
     public int Pattern { get; set; }=2;
+    // Couleur de l’emblème lumineux qui distingue le héros de loin.
+    public string Emblem { get; set; }="fff3b0";
     public bool Ship { get; set; }
 
     public static readonly string[] Patterns={"Uni","Rayures","Taches","Selle","Anneaux","Marbré"};
-    public const int MaxParts=18;
+    public const int MaxParts=20;
 
+    // Chaque pièce ouvre une action ou change une règle, en plus de ses points.
     public static readonly PartInfo[] Catalog={
-        new("trompe","Trompe filtreuse",Group.Mouth,8,"Mange le plancton et les fruits",new(){Plant=1}),
+        new("trompe","Trompe filtreuse",Group.Mouth,8,"Mange plancton, fruits et champignons",new(){Plant=1}),
         new("machoire","Mâchoires",Group.Mouth,14,"Mange la viande, +1 attaque",new(){Meat=1,Attack=1}),
-        new("bec","Bec",Group.Mouth,22,"Mange de tout, +1 attaque",new(){Plant=1,Meat=1,Attack=1}),
-        new("crocs","Gueule à crocs",Group.Mouth,38,"Mange la viande, +3 attaque",new(){Meat=1,Attack=3}),
+        new("bec","Bec",Group.Mouth,22,"Mange de tout et casse les noix, +1 attaque",new(){Plant=1,Meat=1,Attack=1}),
+        new("crocs","Gueule à crocs",Group.Mouth,38,"+3 attaque, les morsures font saigner",new(){Meat=1,Attack=3}),
+        new("broyeur","Mâchoire broyeuse",Group.Mouth,34,"Croque os et coquilles, abat la pierre à la bouche, +2 attaque",new(){Plant=1,Meat=1,Attack=2,Dig=1}),
         new("oeil","Œil rond",Group.Eye,4,"+1 perception",new(){Sense=1}),
-        new("pedoncule","Œil sur tige",Group.Eye,8,"+2 perception",new(){Sense=2}),
+        new("pedoncule","Œil sur tige",Group.Eye,8,"+2 perception, voit venir les embuscades",new(){Sense=2}),
         new("felin","Œil de félin",Group.Eye,12,"+1 perception, +1 attaque",new(){Sense=1,Attack=1}),
+        new("oeilnuit","Œil nocturne",Group.Eye,18,"+2 perception, éclaircit la nuit et les grottes",new(){Sense=2,Night=1}),
+        new("oreille","Grandes oreilles",Group.Eye,14,"+2 perception, double la portée du cri d’écholocalisation",new(){Sense=2,Night=.3f}),
+        new("antenne","Antenne",Group.Eye,7,"+1 charme, +1 perception, flaire les ressources",new(){Charm=1,Sense=1}),
         new("flagelle","Flagelle",Group.Fin,4,"+1 nage",new(){Swim=1}),
         new("nageoire","Nageoire",Group.Fin,8,"+1 nage",new(){Swim=1}),
         new("caudale","Caudale",Group.Fin,16,"+3 nage",new(){Swim=3}),
-        new("voile","Voile dorsale",Group.Fin,12,"+1 nage, +1 charme",new(){Swim=1,Charm=1}),
+        new("voile","Voile dorsale",Group.Fin,12,"+1 nage, +1 charme, évacue la chaleur",new(){Swim=1,Charm=1,Cold=-3}),
+        new("ouies","Ouïes",Group.Fin,16,"+1 nage, apnée triplée même sans branchies",new(){Swim=1}),
         new("patte","Patte courte",Group.Leg,14,"+2 marche",new(){Walk=2}),
-        new("echasse","Échasse",Group.Leg,22,"+3 marche",new(){Walk=3}),
+        new("echasse","Échasse",Group.Leg,22,"+3 marche, sprint moins fatigant",new(){Walk=3}),
         new("sauteuse","Patte sauteuse",Group.Leg,26,"+2 marche, +2 saut",new(){Walk=2,Jump=2}),
-        new("insecte","Patte d’insecte",Group.Leg,18,"+2 marche, +1 défense",new(){Walk=2,Guard=1}),
-        new("main","Main",Group.Arm,20,"+2 travail, +1 charme",new(){Work=2,Charm=1}),
-        new("pince","Pince",Group.Arm,18,"+2 attaque, +1 travail",new(){Attack=2,Work=1}),
-        new("griffe","Griffes",Group.Arm,24,"+3 attaque",new(){Attack=3}),
-        new("aile","Aile",Group.Arm,40,"Plane en maintenant Espace",new(){Glide=1,Jump=1}),
-        new("epine","Épine",Group.Guard,6,"+1 défense",new(){Guard=1}),
+        new("insecte","Patte d’insecte",Group.Leg,18,"+2 marche, +1 défense, grimpe mieux",new(){Walk=2,Guard=1}),
+        new("pince","Pince",Group.Arm,18,"Premiers objets, +2 attaque, +1 travail",new(){Attack=2,Work=1}),
+        new("main","Main",Group.Arm,24,"Outils complets, +2 travail, +1 charme",new(){Work=2,Charm=1}),
+        new("mainhabile","Main habile",Group.Arm,38,"Travaille le métal, +4 travail",new(){Work=4,Charm=1}),
+        new("griffe","Griffes",Group.Arm,24,"+3 attaque, récolte sans hache, grimpe",new(){Attack=3,Work=.5f}),
+        new("pelle","Griffes fouisseuses",Group.Arm,28,"Creuse la roche et descend sous terre",new(){Attack=1,Dig=3,Work=.5f}),
+        new("aile","Membrane",Group.Arm,36,"Plane en maintenant le saut",new(){Glide=1,Jump=1}),
+        new("voilure","Grande voilure",Group.Arm,58,"Vole en battant des ailes, tant qu’il reste du souffle",new(){Glide=2,Jump=1}),
+        new("epine","Épine",Group.Guard,6,"+1 défense, blesse qui mord",new(){Guard=1}),
         new("plaque","Plaque dorsale",Group.Guard,14,"+2 défense",new(){Guard=2}),
-        new("corne","Corne",Group.Guard,14,"+2 attaque, +1 défense",new(){Attack=2,Guard=1}),
-        new("massue","Massue caudale",Group.Guard,20,"+2 attaque, +2 défense",new(){Attack=2,Guard=2}),
-        new("antenne","Antenne",Group.Charm,7,"+1 charme, +1 perception",new(){Charm=1,Sense=1}),
+        new("corne","Corne",Group.Guard,14,"+2 attaque en ruée, +1 défense",new(){Attack=2,Guard=1}),
+        new("massue","Massue caudale",Group.Guard,20,"+2 attaque, +2 défense, brise la pierre",new(){Attack=2,Guard=2,Dig=.6f}),
+        new("toison","Toison",Group.Guard,16,"Isole du froid (+7°), gêne dans la chaleur",new(){Cold=7,Guard=.5f}),
+        new("prisme","Prismes",Group.Guard,26,"+3 défense, renvoie la lumière",new(){Guard=3,Charm=1}),
+        new("dard","Dard",Group.Guard,22,"+2 attaque, injecte le venin",new(){Attack=2}),
+        new("balancier","Queue balancier",Group.Charm,12,"Équilibre : virages serrés, chutes amorties",new(){Balance=2,Walk=.5f}),
         new("plume","Plumet",Group.Charm,12,"+2 charme",new(){Charm=2}),
         new("crete","Crête",Group.Charm,16,"+3 charme",new(){Charm=3}),
-        new("lanterne","Lanterne",Group.Charm,12,"+1 charme, éclaire",new(){Charm=1,Sense=1}),
+        new("lanterne","Lanterne",Group.Charm,12,"+1 charme, éclaire autour de toi",new(){Charm=1,Sense=1,Night=.3f}),
+        new("glande","Glande de feu",Group.Charm,30,"Allonge le souffle de feu et réchauffe (+5°)",new(){Cold=5,Attack=1}),
+        new("feuilles","Feuillage",Group.Charm,20,"Nourrit au soleil, +1 charme",new(){Charm=1}),
         new("cockpit","Cockpit",Group.Hull,10,"+1 énergie",new(){Tank=1}),
         new("hublot","Hublot",Group.Hull,4,"Pour la vue",new()),
         new("bouclier","Blindage",Group.Hull,18,"+3 défense",new(){Guard=3}),
@@ -99,6 +115,7 @@ public sealed class Design
     };
     static readonly Dictionary<string,PartInfo> byId=Catalog.ToDictionary(p=>p.Id);
     public static PartInfo Info(string id)=>byId[id];
+    public static bool IsPart(string id)=>byId.ContainsKey(id);
 
     // Contrairement à Spore, chaque pièce compte et sa taille aussi : une grande nageoire pousse plus et coûte plus.
     public static int Price(Part p)=>Mathf.RoundToInt(byId[p.Id].Cost*(.4f+.6f*p.Scale));
@@ -114,12 +131,19 @@ public sealed class Design
         }
     }
     public bool Has(string id)=>Parts.Any(p=>p.Id==id);
+    // Ce que les bras permettent de fabriquer : 0 gueule seule, 1 pince ou griffes, 2 main, 3 main habile.
+    public int Hands=>Has("mainhabile")?3:Has("main")?2:Has("pince")||Has("griffe")||Has("pelle")?1:0;
+    public static string HowTo(string id)=>Tree.PartSource.TryGetValue(id,out var t) ? $"Mutation : {Tree.Get(t).Name}" : id switch {
+        "machoire" or "nageoire" or "antenne"=>"Fragment doré dans la goutte","caudale" or "pedoncule" or "lanterne" or "voile"=>"Fragment doré au fond du lagon",
+        "patte" or "pince"=>"S’ouvre en quittant le lagon","bec"=>"Fragment doré en forêt ou en jungle","balancier"=>"Fragment doré en montagne ou au désert","insecte"=>"Fragment doré en jungle ou au marais",
+        "epine" or "trompe" or "oeil" or "flagelle"=>"Connue dès l’origine",_=>"Fragment doré ou observation d’une autre espèce" };
+    public int Legs=>Parts.Where(p=>Info(p.Id).Group==Group.Leg).Sum(p=>p.Single?1:2);
     public bool HasLegs=>Parts.Any(p=>byId[p.Id].Group==Group.Leg);
     public Design Copy()=>JsonSerializer.Deserialize<Design>(JsonSerializer.Serialize(this))!;
 
     public bool Valid()=>Spine is {Count:>=3 and <=8} && Parts!=null && Parts.Count<=MaxParts+8 && Pattern>=0 && Pattern<Patterns.Length
         && Spine.All(b=>b!=null && float.IsFinite(b.Z+b.Y+b.R) && b.R>0) && Parts.All(p=>p!=null && byId.ContainsKey(p.Id) && float.IsFinite(p.U+p.Angle+p.Scale+p.Roll))
-        && new[]{Skin,Belly,Mark}.All(c=>c!=null && Color.HtmlIsValid(c));
+        && new[]{Skin,Belly,Mark,Emblem}.All(c=>c!=null && Color.HtmlIsValid(c));
 
     static Bone B(float z,float y,float r)=>new(){Z=z,Y=y,R=r};
     static Part P(string id,float u,float angle,float scale=1,float roll=0)=>new(){Id=id,U=u,Angle=angle,Scale=scale,Roll=roll};

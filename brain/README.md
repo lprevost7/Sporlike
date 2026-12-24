@@ -1,8 +1,8 @@
-# Sporlike · Du bassin aux étoiles
+# Sporlike · Ce que tu vis devient ce que tu es
 
-## Version 2.0 · Un monde continu
+## Version 3.0 · Évolution et survie
 
-La version 2.0 ouvre sur un nouveau mode, joué d’un bout à l’autre dans un seul monde 3D. La simulation 1.7 reste disponible dans le menu sous « Version 1.7 (laboratoire) ». Elle n’a pas changé.
+La 3.0 donne au jeu ses propres règles. La lignée ne choisit plus ses pouvoirs dans une boutique : elle les tire de ce qu’elle mange, des lieux où elle vit, de ses blessures et de ses partenaires. La mort est définitive. La simulation 1.7 reste dans le menu sous « Version 1.7 (laboratoire) ».
 
 ### Lancer
 
@@ -10,41 +10,54 @@ La version 2.0 ouvre sur un nouveau mode, joué d’un bout à l’autre dans un
 - macOS : ouvrir Jouer.command. Il cherche Godot .NET 4.7.2 dans Applications et demande le SDK .NET 8.
 - Depuis Godot .NET : importer project.godot puis F5.
 
-### Six échelles, une seule créature
+### Le fil d’une partie
 
-| Phase | Échelle | Ce que fait le joueur | Passage |
-|---|---|---|---|
-| La goutte | 1 mm | Nage vue de dessus, mange, évite plus gros que soi. Les géants du fond sont les voisins de la phase suivante | Taille maximale |
-| [Le lagon](Monde-lagon.png) | 20 cm | Nage en 3D, chasse, ramasse les fragments dorés | Grandir, poser des pattes, sortir à pied |
-| [Le rivage](Monde-rivage.png) | 2 m | Explore l’île, chasse ou chante avec les espèces, forme une meute. Retour dans l’eau à tout moment | Prendre une braise et choisir où vivre |
-| La tribu | 100 m | Récolte, bâtit, siffle les habitants, défend le foyer | Faire grandir le foyer deux fois |
-| [La cité](Monde-cite.png) | 1 km | Rallie Basalte et Roseaux par le chant, les dons ou la force | Dessiner le vaisseau et décoller |
-| [Les étoiles](Monde-etoiles.png) | 20 000 km | Vole d’un monde à l’autre, ensemence trois planètes, salue deux peuples | Traverser l’anneau d’or |
+1. **La goutte et [le lagon](Monde-lagon.png)** servent de prologue. Tu manges, tu grandis, tu prends ta première bifurcation, tu poses des pattes et tu sors de l’eau.
+2. **[Le rivage](Monde-rivage.png)** est le cœur du jeu. Tu y es seul, faible et affamé, sur une île différente à chaque lignée.
+3. **[Le camp](Monde-camp.png)** : feu, établi, nid, coffre, abri. Un compagnon, un œuf, un premier descendant.
+4. **La tribu** ne vient pas toute seule. Il faut un cortex développé, de vraies mains, une meute de quatre, des vivres au coffre, un camp complet et un totem tribal.
+5. **[La cité](Monde-cite.png)** puis **[les étoiles](Monde-etoiles.png)** ferment la partie.
 
-La caméra recule avec la taille du corps. Aucun passage ne coupe la partie et aucune phase ne se joue dans un menu.
+### L’évolution
 
-### L’éditeur
+- Vingt expériences sont mesurées en continu : chaleur, froid, toxines, obscurité, eau, traque, minéraux, viande, plantes, champignons, combat, blessures, course, escalade, artisanat, liens, faim, creusement, cristaux, nuit.
+- Toutes les quatre minutes environ, une [bifurcation](Monde-bifurcation.png) propose trois mutations tirées de ce vécu. Une seule est gardée, sans retour possible. Une carte marquée « Occasion unique » disparaît pour toujours si elle est refusée.
+- L’arbre compte 50 mutations et 6 défauts sur huit branches, dont certaines restent cachées jusqu’à ce qu’on les approche. Chaque mutation a un avantage et un coût. Certaines en ferment d’autres. Quatorze paires forment une synergie.
+- Une mutation s’améliore quand on s’en sert, jusqu’au niveau trois.
+- Le cœur d’un titan ouvre une bifurcation à part, avec des gènes qu’on ne voit pas autrement.
 
-**E** l’ouvre à tout moment, sauf en plein combat et braise en main. [L’éditeur](Monde-editeur.png) s’installe dans le décor.
+### Le corps
 
-- Tirer les points blancs plie et allonge la colonne. La molette règle l’épaisseur.
-- Une pièce se glisse de la palette vers le corps, se déplace, se retourne (flèches) et change de taille (molette ou + et −). Lâchée hors du corps, elle est retirée et son ADN est rendu.
-- Ctrl ou Cmd + Z annule, Maj en plus rétablit. Hasard propose un corps payable avec les pièces connues.
-- Le même outil sert à dessiner le vaisseau.
+[L’éditeur](Monde-editeur.png) (**E**) montre toutes les pièces. Celles qui manquent sont grisées, avec la manière de les obtenir. Muer coûte de la nourriture et de la fatigue. Sans bras, on ne porte que deux objets et on ne tresse qu’un nid. Une pince ouvre l’établi et les outils simples. Une main ouvre le four et les armures. Une main habile ouvre l’acier et la lampe.
 
-### Ce qui change par rapport à Spore
+### Récolter, manger, fabriquer
 
-- Toutes les pièces comptent et leur taille aussi. Dans Spore, seule la meilleure pièce de chaque type agit.
-- La créature reste jouable et modifiable jusqu’à la fin. Ses statistiques gardent leur effet : le travail accélère la récolte, le charme aide les alliances, la force sert à la guerre.
-- Les actions laissent un héritage (Force, Lien, Savoir) qui suit la lignée jusqu’aux étoiles.
-- L’eau reste ouverte après la sortie sur terre.
-- Le village se pose où on veut et change d’âge sur place.
-- Les raids sont rares et annoncés. Les sentinelles d’une planète ne reviennent pas une fois vaincues.
-- Plus on s’éloigne d’un monde, plus le vaisseau accélère. Les trajets restent courts.
+- Chaque ressource est un objet reconnaissable. Il se ramasse, se stocke, se transforme ou se mange. Un aliment que le corps refuse intoxique, mais le rapproche aussi de la mutation qui le digérera.
+- [Le carnet](Monde-carnet.png) (**Tab**) réunit le sac, les 42 recettes, l’arbre d’évolution, la meute, la carte et l’encyclopédie. Une recette se découvre quand on a tenu tous ses ingrédients.
+- Les outils et vêtements ont quatre qualités et s’usent. Les vêtements, le sac et l’arme se voient sur la créature.
+- Griffes, mâchoire broyeuse ou souffle de feu remplacent la pioche, le four ou le briquet.
+
+### Reproduction et mort
+
+- Offre à manger à une espèce, puis chante avec elle. Un compagnon qui te fait confiance peut pondre avec toi au nid. Une espèce trop éloignée demande un croisement intermédiaire.
+- Chaque gène existe en deux copies. Un gène récessif ne s’exprime que s’il vient des deux parents. Le petit mélange aussi les corps des parents. Deux parents trop proches font apparaître des défauts.
+- À la mort, un descendant prend la suite et le sac reste sur place. Sans descendant ni œuf, la lignée s’éteint et la sauvegarde est effacée. Seule l’encyclopédie reste. Elle ouvre peu à peu cinq autres origines.
+
+### La meute
+
+**R** ouvre neuf ordres : suivre, attendre, se regrouper, récolter, chercher à manger, explorer, défendre, fuir, rentrer au camp. Un ordre se donne aussi à un seul membre depuis le carnet. Chaque compagnon a son rôle, sa faim, sa loyauté et ses gènes. Mal nourri, il s’en va.
+
+### Le monde
+
+- Douze milieux : lagon, océan, rivage, forêt, jungle, marais, désert, volcan, neiges, terres cristallines, et sous l’île les [grottes](Monde-grotte.png) et les profondeurs, qui se creusent.
+- Un jour dure sept minutes. Les quatre saisons changent la température et la repousse. Pluie, orage, blizzard, canicule, tempête de sable et brume toxique passent d’eux-mêmes.
+- Lune rouge, sécheresse, éruption, pluie d’étoiles, migration, bande de chasseurs, épidémie et créature rare arrivent au hasard.
+- Les espèces chassent, dorment, défendent leur nid, migrent et se raréfient quand on en tue trop, même hors de vue.
+- Sept titans dorment dans l’île. Leurs coups sont annoncés au sol avant de tomber.
 
 ### Deux joueurs
 
-« Deux joueurs, écran partagé » au menu, ou **F2** en cours de partie. Chacun a sa créature, sa caméra et ses pièces. L’ADN, les découvertes et la croissance sont communs. Chacun son tour dans l’éditeur. Une première manette va au joueur 2, une seconde libère le clavier du joueur 1.
+« Deux joueurs, écran partagé » au menu, ou **F2** en cours de partie. Chacun a son corps, ses gènes et son sac. Si l’un meurt sans descendant, l’autre peut le ramener en faisant naître un petit.
 
 | Action | Joueur 1 | Joueur 2 | Manette |
 |---|---|---|---|
@@ -52,31 +65,51 @@ La caméra recule avec la taille du corps. Aucun passage ne coupe la partie et a
 | Caméra | Souris | Automatique | Stick droit |
 | Mordre, frapper, récolter | Clic (ou G à deux) | Entrée | X ou RT |
 | Sauter, monter | Espace | L | A |
-| Plonger | C | K | LT |
+| Plonger, marcher sans bruit, creuser | C | K | LT ou L3 |
 | Ruée, sprint | Maj | J | B |
-| Agir, chanter | F | I | Y |
-| Évoluer | E | U | Select |
-| Bâtir | B | H | Croix bas |
-| Siffler | R | O | LB |
-| Priorité, plan suivant | T | P | RB |
-| Vue plus loin, plus près | 2 / 1 ou molette | N / M | Croix gauche, haut |
+| Agir, chanter, nourrir | F | I | Y |
+| Utiliser l’objet choisi | A | Y | Croix droite |
+| Objet suivant | T, ou 1 à 9 | P | Croix haut |
+| Pouvoir (avec Plonger : changer) | V | M | RB |
+| Carnet | Tab | Retour arrière | R3 |
+| Ordres à la meute | R | O | LB |
+| Muer (éditeur) | E | U | Select |
+| Poser, bâtir | B | H | Croix bas |
+| Vue plus loin, plus près | Molette | N / , | Croix gauche |
 
-La partie s’enregistre chaque minute, à chaque passage, avec F5 et en quittant, dans user://monde.json. Une nouvelle lignée garde l’ancienne partie dans monde.json.precedente.
+Les touches affichées dans le jeu suivent la disposition du clavier.
+
+### Sauvegarde
+
+Le jeu enregistre chaque minute, à chaque passage, avec F5 et en quittant, dans user://lignee3.json. L’encyclopédie est à part, dans user://encyclopedie.json. Une partie 2.0 (monde.json) n’est pas reprise : les règles sont trop différentes. Son fichier reste intact.
 
 ### Limites connues
 
-- Une seule île, deux peuples voisins et cinq planètes. On ne se pose que sur le monde d’origine.
-- À deux, la sauvegarde replace les deux joueurs côte à côte.
-- Le multijoueur est local. Rien n’est prévu pour le réseau.
+- Une seule île par lignée. On ne se pose que sur le monde d’origine.
+- Le multijoueur est local.
+- L’équilibrage a été réglé avec un pilote automatique et des mesures, pas encore avec des joueurs.
 
-### Vérifier la 2.0
+### Vérifier la 3.0
 
-- Partie complète pilotée par les entrées d’un joueur : `godot --headless --fixed-fps 60 -- --probe=partie`
-- Captures de chaque échelle : `godot -- --probe=vues --out=/chemin`
+| Commande | Ce qu’elle fait |
+|---|---|
+| `godot --headless --fixed-fps 60 -- --probe=partie --seed=20` | Joue une partie entière avec les entrées d’un joueur |
+| `godot --headless --fixed-fps 60 -- --probe=essais` | Essaie chaque système : pouvoirs, mutations, recettes, objets, ordres, creusement, titans, événements, saisons |
+| `godot --headless --fixed-fps 60 -- --probe=cite` | De la cité à la fin de l’odyssée |
+| `godot --headless --fixed-fps 60 -- --probe=duo` | Partie à deux, mort et retour d’un joueur |
+| `godot -- --probe=vues --out=/chemin` | Captures de chaque lieu et de chaque écran |
 
-### Code de la 2.0
+### Code
 
-Le dossier World contient tout le nouveau mode. Game.cs tient la boucle, les passages et les actions. Hero.cs gère un joueur, ses entrées et sa caméra. Fauna.cs gère les espèces et le chant. Town.cs gère les peuples et les bâtiments. Space.cs gère le vol et les planètes. Editor.cs, Design.cs et Sculptor.cs forment l’éditeur, le plan d’un corps et sa mise en volume. Terrain.cs construit l’île. Hud.cs dessine l’interface. Save.cs enregistre. Probe.cs joue la partie de test. Aucun modèle, texture ou son importé : tout est produit par le code, sauf la police Fredoka (licence OFL).
+Tout est dans le dossier World.
+
+- Game.cs tient la boucle et les actions. Life.cs gère temps, saisons, météo, événements et populations. Camp.cs gère récolte, fabrication, camp, reproduction, bifurcations et succession.
+- Traits.cs contient l’arbre et la génétique. Items.cs contient les objets et les recettes. Biomes.cs contient les milieux et ce qu’on y récolte. Codex.cs garde l’encyclopédie.
+- Hero.cs et Vitals.cs forment un joueur. Wild.cs gère les animaux, la meute et les titans. Figure.cs anime les corps.
+- Terrain.cs construit l’île et le sous-sol. Town.cs et Space.cs couvrent la tribu et le vol.
+- Editor.cs, Design.cs et Sculptor.cs forment l’éditeur. Hud.cs et Panels.cs dessinent l’interface. Save.cs enregistre. Probe.cs joue les tests.
+
+Aucun modèle, texture ou son importé : tout est produit par le code, sauf la police Fredoka (licence OFL).
 
 ---
 

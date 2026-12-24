@@ -380,6 +380,67 @@ internal static class Sculptor
                 g.Tube(new[]{V(0,-.02f,0),V(0,.2f,-.03f),V(0,.26f,-.2f)},new[]{.025f,.016f,.01f},6,9,0,1);
                 g.Tint=Draft.Glow("9dfff0"); g.Move=new(9,1); g.Ball(V(0,.23f,-.24f),V(.05f,.05f,.05f),10);
                 break;
+            case "broyeur":
+                for(int j=-1;j<=1;j+=2)
+                {
+                    g.Tint=Draft.Flat("a8a29a"); g.Move=new(7,-j*.4f); g.Ball(V(0,.08f,j*.06f),V(.16f,.19f,.07f),12);
+                    g.Tint=Draft.Flat("e8dcc0"); for(int i=-2;i<=2;i++) g.Box(V(i*.05f,.2f-.03f*Math.Abs(i),j*.02f),V(.045f,.07f,.05f));
+                }
+                break;
+            case "oeilnuit":
+                g.Tint=Draft.Flat("10202c"); g.Ball(V(0,.04f,0),Vector3.One*.105f,16); g.Tint=Draft.Glow("b6ff6a"); g.Ball(V(side==0?-.02f:.02f,.075f,-.004f),V(.075f,.075f,.075f),14); g.Tint=Draft.Flat("0b141c"); g.Ball(V(side==0?-.026f:.026f,.115f,-.004f),V(.02f,.04f,.055f),10);
+                break;
+            case "oreille":
+                g.Tint=Draft.Skin; g.Sheet(new[]{V(-.05f,-.02f,.03f),V(0,-.02f,0),V(.05f,-.02f,.03f)},new[]{V(-.11f,.3f,-.02f),V(0,.46f,.04f),V(.11f,.3f,-.02f)},9,.5f,4);
+                g.Tint=Draft.Flat("ff9fae"); g.Sheet(new[]{V(-.03f,0,.0f),V(0,0,-.02f),V(.03f,0,.0f)},new[]{V(-.07f,.26f,-.05f),V(0,.38f,.01f),V(.07f,.26f,-.05f)},9,.5f,3);
+                break;
+            case "ouies":
+                for(int i=0;i<3;i++) { g.Tint=Draft.Flat(i%2==0?"ff8fa6":"e8607e"); g.Sheet(new[]{V(-.09f,-.01f,-.08f+i*.075f),V(0,.015f,-.09f+i*.075f),V(.09f,-.01f,-.08f+i*.075f)},new[]{V(-.1f,.06f,-.02f+i*.075f),V(0,.12f,.0f+i*.075f),V(.1f,.06f,-.02f+i*.075f)},9,.5f,2); }
+                break;
+            case "mainhabile":
+            {
+                g.Tint=Draft.Skin; Vector3 elbow=V(0,.24f,.11f),wrist=V(0,.42f,-.12f);
+                g.Tube(new[]{V(0,-.04f,0),elbow,wrist},new[]{.06f,.04f,.034f},9,10,0,1); g.Move=new(10,1);
+                g.Tint=Draft.Flat("ffffff") with { A=.25f }; g.Ball(wrist,V(.045f,.045f,.045f),8); g.Tint=Draft.Skin; g.Ball(wrist+V(0,.04f,-.03f),V(.055f,.06f,.045f),9);
+                for(int i=0;i<4;i++) g.Tube(new[]{wrist+V(-.045f+i*.03f,.07f,-.04f),wrist+V(-.065f+i*.044f,.17f,-.09f),wrist+V(-.06f+i*.04f,.2f,-.18f)},new[]{.016f,.013f,.01f},6,10,1,1);
+                g.Tube(new[]{wrist+V(.05f,.02f,-.03f),wrist+V(.11f,.05f,-.1f)},new[]{.017f,.012f},6,10,1,1);
+                break;
+            }
+            case "pelle":
+            {
+                g.Tint=Draft.Skin; Vector3 wrist=V(0,.26f,-.06f);
+                g.Tube(new[]{V(0,-.04f,0),V(0,.15f,.05f),wrist},new[]{.09f,.075f,.075f},9,10,0,1); g.Move=new(10,1); g.Ball(wrist,V(.11f,.06f,.09f),10);
+                g.Tint=Draft.Flat("e9dcc2"); for(int i=-2;i<=2;i++) g.Tube(new[]{wrist+V(i*.04f,.03f,-.05f),wrist+V(i*.055f,.09f,-.15f),wrist+V(i*.05f,.06f,-.25f)},new[]{.028f,.026f,.004f},6,10,1,1);
+                break;
+            }
+            case "voilure":
+                g.Tint=Draft.Skin; g.Tube(new[]{V(0,-.03f,-.08f),V(0,.45f,-.3f),V(0,.98f,-.1f)},new[]{.055f,.034f,.008f},7,4,0,2);
+                g.Tint=Draft.Flat("ffffff") with { A=.25f };
+                g.Sheet(new[]{V(0,0,-.08f),V(0,.22f,-.2f),V(0,.45f,-.3f),V(0,.72f,-.22f),V(0,.98f,-.1f)},new[]{V(0,.03f,.36f),V(0,.2f,.5f),V(0,.46f,.46f),V(0,.74f,.34f),V(0,1.02f,.12f)},4,2,5);
+                break;
+            case "toison":
+                for(int i=0;i<22;i++)
+                {
+                    float a=i*2.4f,d=.025f*i*.38f+.02f; Vector3 p=V(Mathf.Cos(a)*d,-.01f,Mathf.Sin(a)*d);
+                    g.Tint=i%3==0?Draft.Flat("ffffff"):Draft.Flat("efe6d6"); g.Tube(new[]{p,p+V(p.X*.5f,.1f+.03f*(i%3),.05f+p.Z*.5f)},new[]{.035f,.004f},5,9,0,.25f);
+                }
+                break;
+            case "prisme":
+                for(int i=0;i<4;i++) { float a=i*1.6f; g.Tint=i%2==0?Draft.Glow("b9a0ff"):Draft.Flat("d6ccff"); g.Tube(new[]{V(Mathf.Cos(a)*.03f*i,-.03f,Mathf.Sin(a)*.03f*i),V(Mathf.Cos(a)*.08f*i,.3f-.045f*i,Mathf.Sin(a)*.08f*i)},new[]{.045f,.004f},5); }
+                break;
+            case "dard":
+                g.Tint=Draft.Skin; g.Tube(new[]{V(0,-.05f,0),V(0,.16f,-.02f),V(0,.34f,-.14f)},new[]{.06f,.045f,.05f},8,5,0,.7f); g.Tint=Draft.Glow("a6f04a"); g.Move=new(5,.7f); g.Ball(V(0,.36f,-.16f),V(.075f,.07f,.08f),10);
+                g.Tint=Draft.Flat("2b2433"); g.Tube(new[]{V(0,.36f,-.2f),V(0,.3f,-.32f),V(0,.2f,-.38f)},new[]{.035f,.022f,.003f},6,5,.7f,.7f);
+                break;
+            case "balancier":
+                g.Tint=Draft.Skin; g.Tube(new[]{V(0,-.05f,0),V(0,.22f,0),V(0,.5f,-.04f),V(0,.78f,-.16f)},new[]{.085f,.06f,.045f,.055f},9,5,0,.8f); g.Tint=Draft.Flat("ffffff") with { A=.25f }; g.Move=new(5,.8f); g.Ball(V(0,.82f,-.18f),V(.075f,.085f,.075f),10);
+                break;
+            case "glande":
+                g.Tint=Draft.Flat("7a2a1c"); g.Ball(V(0,.01f,0),V(.13f,.07f,.15f),14); g.Tint=Draft.Glow("ff7a2a"); g.Ball(V(0,.045f,0),V(.09f,.065f,.11f),14); g.Tint=Draft.Glow("ffd35a"); g.Ball(V(0,.085f,-.02f),V(.04f,.035f,.05f),10);
+                break;
+            case "feuilles":
+                for(int i=0;i<7;i++) { float a=i*.9f,l=.16f+.05f*(i%3); var d=V(Mathf.Cos(a),0,Mathf.Sin(a)); var w=V(-d.Z,0,d.X)*.055f; g.Tint=Draft.Flat(i%2==0?"6fb84a":"8fd05c"); g.Sheet(new[]{V(0,0,0),d*l*.6f+V(0,.1f,0)-w,d*l*1.4f+V(0,.13f,0)},new[]{V(0,.005f,0),d*l*.6f+V(0,.1f,0)+w,d*l*1.45f+V(0,.13f,0)},9,.4f,1); }
+                break;
             // Pièces de vaisseau
             case "cockpit":
                 g.Tint=Draft.Flat("33475c"); g.Ball(V(0,0,0),V(.17f,.05f,.24f),14);
