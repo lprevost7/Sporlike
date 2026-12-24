@@ -2,6 +2,7 @@ using Godot;
 using System;
 using System.Linq;
 using System.Collections.Generic;
+using System.Threading.Tasks;
 
 namespace Continuum;
 
@@ -50,7 +51,12 @@ internal sealed class Figure
         Skin.SetShaderParameter("brow",d.Has("crocs")||d.Has("machoire")||d.Has("griffe")?1f:0f);
         Paint();
     }
-    static Cast Mould(Design d)=>new(Sculptor.Build(d),Sculptor.Build(d,Sculptor.Coarse),Sculptor.Stand(d));
+    // Les corps à venir se préparent en tâche de fond : une espèce qui surgit ou un œuf qui éclot ne fige pas l’image.
+    static readonly Dictionary<Design,Task<(Draft Near,Draft Far,float Stand)>> ahead=new();
+    static (Draft,Draft,float) Sculpt(Design d)=>(Sculptor.Model(d,Sculptor.Fine),Sculptor.Model(d,Sculptor.Coarse),Sculptor.Stand(d));
+    public static void Prepare(Design d) { if(!cache.ContainsKey(d) && !ahead.ContainsKey(d)) ahead[d]=Task.Run(()=>Sculpt(d)); }
+    public static void Forget() { cache.Clear(); ahead.Clear(); }
+    static Cast Mould(Design d) { var (near,far,stand)=ahead.Remove(d,out var task)?task.Result:Sculpt(d); return new(near.Mesh(),far.Mesh(),stand); }
     // Retouche en cours dans l’éditeur : une maille plus large suit la main, la peau fine revient ensuite.
     public void Sketch(Design d) { Plan=d; Shape.Mesh=Sculptor.Build(d,Sculptor.Quick); Stand=Sculptor.Stand(d); }
     // Distance à laquelle la silhouette allégée prend le relais.

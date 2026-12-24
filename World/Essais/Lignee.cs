@@ -58,9 +58,9 @@ public partial class Probe
     {
         foreach(bool leave in new[]{false,true}) for(int seed=20;seed<=(OS.GetCmdlineUserArgs().Contains("--long")?22:20);seed++)
         {
-            string way=(leave?"partir":"rester")+$", île {seed}"; mourned=false; failuresBefore=failures; G.Blind=true; handling=false; auto=true; exile=false; camp=default; keep.Clear(); G.Fresh(1,seed); G.Now=Game.State.Play; Bot=Me; await Land(Biome.Forest); Bot=Me; G.Card=default; G.Gentle=false;
+            string way=(leave?"partir":"rester")+$", île {seed}"; mourned=false; G.Blind=true; handling=false; auto=true; exile=false; camp=default; keep.Clear(); G.Fresh(1,seed); G.Now=Game.State.Play; Bot=Me; await Land(Biome.Forest); Bot=Me; G.Card=default; G.Gentle=false;
             while(G.Season!=2||G.UntilWinter>Game.DayLength*.95f) G.Later(20); for(int i=0;i<5000;i++) { var q=G.Land.On(Bot.P.X+G.F(-90,90),Bot.P.Z+G.F(-90,90)); if(G.Hearth(q)==""&&Mild(q)&&G.Land.Where(q)==Biome.Forest) { camp=q; break; } } if(camp==default) camp=Me.P;
-            Me.P=camp+Vector3.Up*2; Me.Snap(); G.Raise("nid",camp,0); G.Raise("feu",camp+new Vector3(3,0,1),0); var box=G.Raise("coffre",camp+new Vector3(-3,0,1),0); box.Store!.Put("baie",6); box.Store.Put("bois",6); Me.Give("hache",1,2,true); var one=await Heir("Pelage",90,"fourrure"); var two=await Heir("Coureur",90,"coureur"); G.Raised=false; Me.Food=80; await Wait(60);
+            Me.P=camp+Vector3.Up*2; Me.Snap(); G.Raise("nid",camp,0); G.Raise("feu",camp+new Vector3(6,0,2),0); var box=G.Raise("coffre",camp+new Vector3(-5,0,2),0); box.Store!.Put("baie",6); box.Store.Put("bois",6); Me.Give("hache",1,2,true); var one=await Heir("Pelage",90,"fourrure"); var two=await Heir("Coureur",90,"coureur"); G.Raised=false; Me.Food=80; await Wait(60);
             Check(G.Season==2,$"[{way}] fin d’automne, hiver dans {G.UntilWinter:0} s"); bool warned=false; float t=G.Time; var herd=G.Kinds.Where(k=>k.Herd&&k.Pop>1&&k.Home==Biome.Forest).First(); GD.Print($"      les {herd.D.Name} vont de {G.Land.Where(herd.Nest)} à {G.Land.Where(herd.Winter)}, {herd.Nest.DistanceTo(herd.Winter):0} m");
             if(!leave)
             {
@@ -69,11 +69,11 @@ public partial class Probe
             else
             {
                 while(!G.Tips.Any(x=>x.Text=="Quartiers d’hiver")&&!Over&&G.Time-t<500) { await Care(); await Fetch(new[]{"baie","racine"},5,40); await Wait(10); } warned=G.Tips.Any(x=>x.Text=="Quartiers d’hiver"); exile=true; int prey=0,looks=0; var goal=G.Tips.Where(x=>x.Text=="Quartiers d’hiver").Select(x=>x.P).FirstOrDefault(herd.Winter); GD.Print($"      départ vers {G.Land.Where(goal)}, {Flat(goal):0} m");
-                for(int leg=0;leg<30&&Flat(goal)>22&&!Over;leg++) { await Care(); await Reach(goal,18,45); looks++; if(G.Beasts.Any(b=>b.Friend==null&&!b.Kind.Hunter&&b.Kind.Land&&b.P.DistanceTo(Bot.P)<70)) prey++; } Check(Flat(goal)<40,$"[{way}] quartiers d’hiver atteints, proies visibles à {prey}/{Math.Max(1,looks)} étapes"); camp=G.Land.Lay(Bot.P); await Wait(300); int herdNear=G.Beasts.Count(b=>b.Kind.Herd&&b.P.DistanceTo(Bot.P)<90); Check(herdNear>0,$"[{way}] {herdNear} bêtes du troupeau sur place"); float mildest=G.Ambient(Bot.P,Bot);
+                for(int leg=0;leg<90&&Flat(goal)>22&&!Over;leg++) { await Care(); await Reach(goal,18,12); looks++; if(G.Beasts.Any(b=>b.Friend==null&&!b.Kind.Hunter&&b.Kind.Land&&b.P.DistanceTo(Bot.P)<70)) prey++; } Check(Flat(goal)<40,$"[{way}] quartiers d’hiver atteints, proies visibles à {prey}/{Math.Max(1,looks)} étapes"); camp=G.Land.Lay(Bot.P); while(G.Season!=3&&!Over) { await Care(); if(Bot.Food<70) await Fetch(new[]{"baie","racine"},4,60); await Wait(60); } await Wait(300); int herdNear=G.Beasts.Count(b=>b.Kind.Herd&&b.P.DistanceTo(Bot.P)<90); Check(herdNear>0,$"[{way}] {herdNear} bêtes du troupeau sur place, quartier à {G.Kinds.Where(k=>k.Herd).Min(k=>k.Den.DistanceTo(Bot.P)):0} m"); float mildest=G.Ambient(Bot.P,Bot);
                 while(!G.Wintered&&!Over&&G.Time-t<2600) { await Care(); if(Bot.Food<75) await Fetch(new[]{"baie","racine","champignon"},4,60); foreach(var b in G.Offspring.Where(b=>b.Food<40).ToList()) await Feast(b); await Wait(60); }
             }
-            Check(warned,$"[{way}] le départ des troupeaux a été annoncé"); Check(!Over&&G.Wintered,$"[{way}] l’hiver est passé, vie {Bot.Hp:0.0}, faim {Bot.Food:0}, relèves {Me.Deaths}"); Check(G.Offspring.Any()||Me.Deaths>0,$"[{way}] descendance vivante : {string.Join(", ",G.Offspring.Select(b=>b.Name+(b.Child?" (petit)":"")))}"); Clock(way);
+            Check(warned,$"[{way}] le départ des troupeaux a été annoncé"); Check(!Over&&G.Wintered,$"[{way}] l’hiver est passé, vie {Bot.Hp:0.0}, faim {Bot.Food:0}, relèves {Me.Deaths}"); Check(G.Offspring.Any()||Me.Deaths>0,$"[{way}] descendance vivante : {string.Join(", ",G.Offspring.Select(b=>b.Name+(b.Child?" (petit)":"")))}"); foreach(var c in G.Chronicle.TakeLast(9)) GD.Print("          "+c); Clock(way);
         }
     }
-    int failuresBefore; bool exile;
+    bool exile;
 }

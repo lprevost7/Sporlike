@@ -7,7 +7,7 @@ using System.Text.Json;
 
 namespace Continuum;
 
-internal sealed record TownSave(bool Mine,Design Plan,float X,float Z,int Level,int Focus,int[] Stock,float Mood,bool Rallied,bool Conquered,int People,List<float[]> Houses,List<Design> Guests,List<string> Techs);
+internal sealed record TownSave(bool Mine,Design Plan,float X,float Z,int Level,int Focus,int[] Stock,float Mood,bool Rallied,bool Conquered,int People,List<float[]> Houses,List<Design> Guests,List<string> Techs,List<string>? Folk=null);
 internal sealed record WorldSave(float Air,float Sea,float Life,bool Allied,bool Seen,bool Settled);
 internal sealed record KindSave(Design D,bool Known,int Bond,float[] Nest,float[] Winter,float Base,float Pop,float Cap,Genes Gene);
 internal sealed record SiteSave(string Id,float[] P,float Turn,float Hp,float Fuel,float Timer,Kit? Store);
@@ -94,7 +94,7 @@ public partial class Game
         ShipPlan=ShipPlan,ShipDrawn=ShipDrawn,Won=Space.Won,
         Kinds=Kinds.Select(k=>new KindSave(k.D,k.Known,k.Bond,A(k.Nest),A(k.Winter),k.Base,k.Pop,k.Cap,k.Gene)).ToList(),
         Towns=Towns.Select(t=>new TownSave(t.Mine,t.Plan,t.P.X,t.P.Z,t.Level,t.Focus,t.Stock.ToArray(),t.Mood,t.Rallied,t.Conquered,t.People.Count(f=>f.Fig.Plan==t.Plan),
-            t.Houses.Where(h=>h.Kind!=7).Select(h=>new[]{h.Kind,h.P.X,h.P.Z,h.Turn,h.Done}).ToList(),t.People.Where(f=>f.Fig.Plan!=t.Plan).Select(f=>f.Fig.Plan).ToList(),t.Techs.ToList())).ToList(),
+            t.Houses.Where(h=>h.Kind!=7).Select(h=>new[]{h.Kind,h.P.X,h.P.Z,h.Turn,h.Done}).ToList(),t.People.Where(f=>f.Fig.Plan!=t.Plan).Select(f=>f.Fig.Plan).ToList(),t.Techs.ToList(),t.People.OrderBy(f=>f.Fig.Plan==t.Plan?0:1).Select(f=>f.Job+" "+f.Name).ToList())).ToList(),
         Worlds=Space.Worlds.Select(w=>new WorldSave(w.Air,w.Sea,w.Life,w.Allied,w.Seen,w.Settled)).ToList(),
         Pack=Pack.Select(b=>new PackSave(b.Own?-1:b.Kind.Id,b.Name,b.Gene,b.Fig.Plan,b.Adult,b.Hp,b.Food,b.Loyalty,b.Age,b.Xp,b.Stars,(int)b.Order,A(b.P),A(b.Post),b.Bag)).ToList(),
         Sites=Sites.Select(s=>new SiteSave(s.Id,A(s.P),s.Turn,s.Hp,s.Fuel,s.Timer,s.Store)).ToList(),
@@ -141,7 +141,7 @@ public partial class Game
         // Les espèces sont retirées du même tirage, puis reprennent leur état sauvegardé.
         Bestiary.Fill(this,new Random(s.Seed));
         for(int i=0;i<Kinds.Count && i<s.Kinds.Count;i++) { var k=Kinds[i]; var x=s.Kinds[i]; k.D=x.D; k.Known=x.Known; k.Bond=x.Bond; k.Nest=V(x.Nest); k.Winter=V(x.Winter); k.Den=k.Nest; k.Base=x.Base; k.Pop=x.Pop; k.Cap=x.Cap; k.Gene=x.Gene; }
-        foreach(var h in s.Heroes) Enlist(h.Plan,h.Gene);
+        foreach(var k in Kinds) Figure.Prepare(k.D); foreach(var h in s.Heroes) Enlist(h.Plan,h.Gene);
         Kin=new(){Id=900,Land=true,D=Heroes[0].Plan,Base=1.4f,Clan=1,Gene=Heroes[0].Gene};
         foreach(var t in s.Towns)
         {
@@ -153,6 +153,7 @@ public partial class Game
             town.SetLevel(t.Level);
             for(int i=0;i<t.People;i++) town.Join(town.P+new Vector3(F(-6,6),0,F(3,7)));
             foreach(var g in t.Guests) town.Join(town.P+new Vector3(F(-6,6),0,F(3,7)),g);
+            if(t.Folk!=null) for(int i=0;i<Math.Min(t.Folk.Count,town.People.Count);i++) { var x=t.Folk[i].Split(' ',2); if(Enum.TryParse<Job>(x[0],out var job)&&Enum.IsDefined(job)) town.People[i].Job=job; if(x.Length>1&&x[1]!="") town.People[i].Name=x[1]; }
         }
         for(int i=0;i<6;i++) { var w=Space.Worlds[i]; var x=s.Worlds[i]; w.Air=x.Air; w.Sea=x.Sea; w.Life=x.Life; w.Allied=x.Allied; w.Seen=x.Seen; w.Settled=x.Settled; }
         Space.Won=s.Won; Space.Restore();

@@ -16,146 +16,6 @@ internal sealed class House
 }
 internal sealed record Craft(string Name,string Use,int Wood,int Stone,int Metal,int Level,float Radius);
 
-internal sealed class Folk : ITarget
-{
-    public readonly Town Home;
-    public readonly Figure Fig;
-    public Vector3 P;
-    public float Heading,Hp=1,Size;
-    readonly Game G;
-    public enum Task { Idle, Go, Work, Back, Build, Follow, Raid, Trade }
-    public Task Now;
-    public int Good=-1,Load;
-    public Hero? Lead; public string Name="";
-    public string Craft=>Now switch { Task.Build=>"Bâtisseur",Task.Follow or Task.Raid=>"Guerrier",Task.Trade=>"Marchand",Task.Idle=>"Oisif",_=>Good switch { 0=>"Cueilleur",1=>"Bûcheron",2=>"Carrier",3=>"Forgeron",_=>"Conteur" } };
-    Prop? prop; House? house;
-    Vector3 goal; float time,bite;
-    readonly MeshInstance3D crate;
-    public bool Alive=>Hp>0;
-    public Vector3 Where=>P;
-    public float Girth=>Size;
-    public string Doing=>Now switch { Task.Build=>"Bâtit",Task.Follow=>"Te suit",Task.Raid=>"Attaque",Task.Trade=>"Commerce",Task.Idle=>"Disponible",_=>Town.GoodNames[Math.Max(0,Good)] };
-
-    public Folk(Game g,Town home,Vector3 p,float size,Design? other=null)
-    {
-        G=g; Home=home; P=p; Size=size;
-        Fig=new(g,other??home.Plan,true);
-        crate=new(){Mesh=new BoxMesh{Size=Vector3.One*.34f},Visible=false,Position=new(0,.45f,.1f)};
-        Fig.Root.AddChild(crate);
-    }
-    public void Hurt(float damage,Vector3 from,Hero? by)
-    {
-        if(!Alive) return;
-        Hp-=damage/(26*MathF.Pow(Size,1.2f)*(1+Fig.Plan.Totals.Guard*.1f+Home.Level*.12f)*(Home.Techs.Contains("medecine")?1.5f:1));
-        Fig.Flash=1; P+=(P-from).Normalized()*.3f;
-        G.Fx.Burst(P,new("ff7a66"),6,Size*.06f,Size*2);
-        if(by!=null && !Home.Mine && Now!=Task.Raid) { Home.Mood=Math.Max(-60,Home.Mood-8); Now=Task.Raid; goal=by.P; }
-        if(!Alive) { G.Fx.Burst(P,new("ffe0b0"),14,Size*.1f,Size*2.5f); if(by!=null) { G.Legacy[0]+=1.5f; G.Gain(by,3,P); } }
-    }
-    public void Raid(Vector3 target) { Now=Task.Raid; goal=target; Drop(); }
-    public void Trade(Vector3 target,int good) { Now=Task.Trade; goal=target; Good=good; Load=4; Show(); }
-    void Drop() { Load=0; Good=-1; crate.Visible=false; prop=null; house=null; }
-    void Show() { crate.Visible=Load>0; if(Load>0) crate.MaterialOverride=Fx.Light(Town.GoodColors[Good],.25f); }
-    public void Order(Hero? h) { Drop(); Lead=h; Now=h==null ? Task.Idle : Task.Follow; }
-
-    public void Choose()
-    {
-        Drop();
-        var site=Home.Houses.Find(x=>!x.Ready);
-        if(site!=null && Home.People.Count(f=>f.Now==Task.Build)<3+Home.Level) { Now=Task.Build; house=site; goal=Around(site.P,2.4f); return; }
-        Good=Home.Wanted(this);
-        var place=Home.Houses.Where(x=>x.Ready && Town.Yields[x.Kind]==Good).OrderBy(x=>G.R.Next()).FirstOrDefault();
-        if(place!=null) { house=place; goal=Around(place.P,2.6f); }
-        else
-        {
-            if(Good>2) { Now=Task.Idle; time=2; Good=-1; return; }
-            prop=G.Land.Near(Home.P,125).Where(p=>Town.Gives(p.Kind)==Good && !Terrain.Below(p.P)).OrderBy(p=>p.P.DistanceSquaredTo(Home.P)*(1+.7f*G.R.NextSingle())).FirstOrDefault();
-            if(prop==null) { Now=Task.Idle; time=3; Good=-1; return; }
-            goal=Around(prop.P,1.4f);
-        }
-        Now=Task.Go;
-    }
-    Vector3 Around(Vector3 p,float d) { float a=G.F(0,Mathf.Tau); return p+new Vector3(Mathf.Cos(a),0,Mathf.Sin(a))*d; }
-
-    public void Step(float dt)
-    {
-        bite-=dt; time-=dt; if(Hp<1) Hp=Math.Min(1,Hp+dt*(Home.Techs.Contains("medecine")?.03f:.008f));
-        float pace=0;
-        bool Walk(Vector3 to,float close,float quick=1)
-        {
-            var d=to-P; d.Y=0;
-            if(d.Length()<close) return true;
-            Heading=Mathf.LerpAngle(Heading,Mathf.Atan2(-d.X,-d.Z),Math.Min(1,dt*7));
-            float speed=(3.1f+Home.Level*.35f)*quick*(Home.Starving?.6f:1);
-            P+=d.Normalized()*speed*dt; pace=speed/Size;
-            return false;
-        }
-        // Un ennemi proche passe avant le travail.
-        if(Home.Mine && Now!=Task.Raid)
-        {
-            var foe=G.Raiders.Find(r=>r.Alive && r.P.DistanceTo(P)<11);
-            if(foe!=null) { if(Walk(foe.P,Size*1.1f,1.3f)) Bite(foe); goto pose; }
-        }
-        switch(Now)
-        {
-            case Task.Idle:
-                if(!Home.Mine) { if(time<=0) { time=G.F(2,7); goal=Around(Home.P,G.F(5,19)); } Walk(goal,.6f,.55f); break; }
-                if(time<=0) Choose();
-                break;
-            case Task.Go:
-                if(prop is {Gone:true}) { Choose(); break; }
-                if(Walk(goal,.5f)) { Now=Task.Work; time=house!=null?3.2f:4.2f; }
-                break;
-            case Task.Work:
-                Fig.Reach=Math.Max(Fig.Reach,Mathf.PosMod(time,.8f)>.75f?1:0);
-                if(time>0) break;
-                if(Good==3) { if(Home.Stock[2]<2) { Choose(); break; } Home.Stock[2]-=2; }
-                Load=(house!=null?3:2)+Home.Level/2+Home.Bonus(Good)-(Good==0&&G.Season==3?1:0);
-                if(prop!=null && ++prop.Hits>=5) G.Land.Fell(prop,90);
-                Show(); Now=Task.Back;
-                break;
-            case Task.Back:
-                if(Walk(Home.P,Home.Radius*.5f+1.2f)) { Home.Stock[Good]+=Load; Drop(); time=.3f; Now=Task.Idle; }
-                break;
-            case Task.Build:
-                if(house==null || house.Ready || !Home.Houses.Contains(house)) { Choose(); break; }
-                if(Walk(goal,.6f)) { Home.Raise(house,dt*.07f); Fig.Reach=Math.Max(Fig.Reach,Mathf.PosMod(time,.7f)>.65f?1:0); Heading=Mathf.Atan2(-(house.P.X-P.X),-(house.P.Z-P.Z)); }
-                break;
-            case Task.Follow:
-                if(Lead==null || Lead.Craft!=null) { Order(null); break; }
-                if(Lead.Target is {Alive:true} t && t.Where.DistanceTo(Lead.P)<16 && t is not Beast{Friend:not null}) { if(Walk(t.Where,Size*.8f+t.Girth*.55f,1.35f)) Bite(t); }
-                else { int slot=Home.People.IndexOf(this); float a=Lead.Heading+Mathf.Pi+(slot%5-2)*.42f; Walk(Lead.P+new Vector3(-Mathf.Sin(a),0,-Mathf.Cos(a))*(2.6f+slot/5*1.6f),1,1+Mathf.Clamp(P.DistanceTo(Lead.P)*.09f,0,2)); }
-                break;
-            case Task.Raid:
-            {
-                ITarget? foe=G.Heroes.Where(h=>h.Craft==null && h.P.DistanceTo(P)<9).Cast<ITarget>().Concat(G.Home?.People.Where(f=>f.Alive && f.P.DistanceTo(P)<9)??Enumerable.Empty<ITarget>()).OrderBy(x=>x.Where.DistanceTo(P)).FirstOrDefault();
-                if(foe!=null) { if(Walk(foe.Where,Size*.8f+foe.Girth*.5f,1.1f)) Bite(foe); }
-                else if(Walk(goal,3))
-                {
-                    if(G.Home!=null && G.Home.P.DistanceTo(P)<9) { if(bite<=0) { bite=1.4f; for(int i=0;i<3;i++) if(G.Home.Stock[i]>0) { G.Home.Stock[i]--; } G.Fx.Burst(P+Vector3.Up,new("ffb36b"),5,.12f,2); } }
-                    else { Now=Task.Idle; time=1; }
-                }
-                break;
-            }
-            case Task.Trade:
-                if(Walk(goal,4)) { if(Load>0) { G.Home!.Stock[Good]+=Load; G.Float(P+Vector3.Up*3,$"+{Load} {Town.GoodNames[Good]}",Town.GoodColors[Good]); Drop(); goal=Home.P; } else { Now=Task.Idle; time=1; } }
-                break;
-        }
-        pose:
-        foreach(var t in G.Towns) t.Block(ref P,Size*.5f);
-        float floor=G.Land.Ground(P)+Fig.Stand*Size,top=Terrain.Sea(P)-Size*.1f;
-        P.Y=Math.Max(floor,top);
-        Fig.Extent(Size); Fig.Animate(dt,pace,top>floor);
-        Fig.Root.Transform=new(new Basis(Vector3.Up,Heading).Scaled(Vector3.One*Size),P);
-    }
-    void Bite(ITarget t)
-    {
-        if(bite>0) return;
-        bite=1; Fig.Jaw=Fig.Reach=1;
-        t.Hurt((6+2*Fig.Plan.Totals.Attack+Home.Level*1.5f)*MathF.Pow(Size,1.2f),P,Home.Mine?G.Heroes[0]:null);
-    }
-}
-
 // Un village posé dans le monde. Il change d’aspect sur place quand il change d’âge.
 internal sealed class Town : ITarget
 {
@@ -166,10 +26,10 @@ internal sealed class Town : ITarget
     public static readonly Craft[] Plans={
         new("Hutte","+3 habitants",8,0,0,1,2.4f),
         new("Potager","Vivres",8,0,0,1,3),
-        new("Scierie","Bois",10,4,0,1,2.6f),
-        new("Carrière","Pierre",12,0,0,1,2.8f),
+        new("Scierie","Dépôt, +1 bois",10,4,0,1,2.6f),
+        new("Carrière","Dépôt, +1 pierre",12,0,0,1,2.8f),
         new("Cercle des récits","Savoir",12,8,0,1,2.8f),
-        new("Forge","2 pierres en métal",14,14,0,2,2.6f),
+        new("Forge","Dépôt, fond la pierre",14,14,0,2,2.6f),
         new("Tour de garde","Tire sur les pillards",10,18,0,2,1.8f),
         new("Pas de tir","Le vaisseau",0,0,0,9,5)};
     public static readonly int[] Yields={-1,0,1,2,4,3,-1,-1};
@@ -206,6 +66,7 @@ internal sealed class Town : ITarget
         g.Land.Clear(p,mine?9:20);
         Dress();
     }
+    public float Wander; // prochain départ d’un volontaire en éclaireur
     public readonly HashSet<string> Techs=new();
     public static readonly (string Id,string Name,string Text,int Cost,int Level)[] Arts={
         ("outillage","Outillage","Bois et pierre : +1 par trajet",12,1),("irrigation","Irrigation","Vivres : +2 par trajet",14,1),("elevage","Élevage","Naissances deux fois plus rapides",20,2),
@@ -213,7 +74,7 @@ internal sealed class Town : ITarget
     public int Bonus(int good)=>good switch { 0=>Techs.Contains("irrigation")?2:0,1 or 2=>Techs.Contains("outillage")?1:0,3=>Techs.Contains("metallurgie")?2:0,4=>Techs.Contains("ecriture")?1:0,_=>0 };
     public string Study(string id) { var a=Arts.First(a=>a.Id==id); if(Techs.Contains(id)) return "Acquis"; if(Level<a.Level) return $"Âge requis : {Ages[a.Level]}"; if(Stock[4]<a.Cost) return $"{Stock[4]}/{a.Cost} savoir"; return ""; }
     public void Learn(string id) { if(Study(id)!="") return; Stock[4]-=Arts.First(a=>a.Id==id).Cost; Techs.Add(id); G.Legacy[2]+=3; G.Sound.Play("found",1,2); }
-    public static int Gives(PropKind k)=>k switch { PropKind.Bush or PropKind.Shroom or PropKind.Cactus or PropKind.FrostBush or PropKind.Root=>0,PropKind.Tree or PropKind.Palm or PropKind.Pine or PropKind.Kapok or PropKind.Mangrove or PropKind.DeadTree=>1,PropKind.Boulder=>2,PropKind.Ore=>3,_=>-1 };
+    public static int Gives(PropKind k)=>k switch { PropKind.Bush or PropKind.Shroom or PropKind.Cactus or PropKind.FrostBush or PropKind.Root=>0,PropKind.Tree or PropKind.Palm or PropKind.Pine or PropKind.Kapok or PropKind.Mangrove or PropKind.DeadTree=>1,PropKind.Boulder=>2,PropKind.Ore or PropKind.Iron=>3,_=>-1 };
 
     public void Hurt(float damage,Vector3 from,Hero? by)
     {
@@ -254,7 +115,7 @@ internal sealed class Town : ITarget
         }
         return best;
     }
-    bool Can(int good)=>good<=2 || good==3 && Stock[2]>=2 && Houses.Any(h=>h.Kind==5&&h.Ready) || good==4 && Houses.Any(h=>h.Kind==4&&h.Ready);
+    public bool Can(int good)=>good<=2 || good==3 && (Stock[2]>=2 && Houses.Any(h=>h.Kind==5&&h.Ready) || Level>=2) || good==4 && Houses.Any(h=>h.Kind==4&&h.Ready);
 
     public string Block(int kind,Vector3 at)
     {
@@ -359,9 +220,12 @@ internal sealed class Town : ITarget
     }
     public Folk Join(Vector3 p,Design? other=null)
     {
-        var f=new Folk(G,this,p,other==null?1.45f:1.6f,other);
-        People.Add(f);
-        return f;
+        var f=new Folk(G,this,p,other==null?1.45f:1.6f,other) { Name=G.Christen() }; People.Add(f); return f;
+    }
+    // Confier un métier, ou rendre quelqu’un à la vie commune. On prend d’abord ceux qui n’ont rien à faire.
+    public bool Assign(Job job,int d)
+    {
+        var f=d>0?People.Where(f=>f.Job==Job.Libre).OrderBy(f=>f.Now==Folk.Task.Idle?0:f.Load>0?2:1).FirstOrDefault():People.LastOrDefault(f=>f.Job==job); if(f==null) return false; f.Hire(d>0?job:Job.Libre); return true;
     }
 
     public void Step(float dt)

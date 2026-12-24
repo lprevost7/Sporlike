@@ -67,7 +67,8 @@ internal sealed class Editor
     void Adopt(bool project) { Projected=project; D=(project?Who.Project!:inherited).Copy(); D.Name=Who.Plan.Name; Egg!.Trim(D); }
     public void Switch(bool project) { if(project==Projected) return; Remember(); Adopt(project); Sprout(); Remodel(); figure.Bloom=0; G.Sound.Play("click"); }
     // Les mutations inscrites poussent sur le corps, celles qu’on retire emportent leur pièce.
-    void Sprout() { foreach(var id in Egg!.Chosen.Append(Egg.Gift).Where(id=>id!="")) { var t=Tree.Get(id); if(t.Parts.Length>0 && !t.Parts.Any(D.Has) && D.Parts.Count<Design.MaxParts) Game.Graft(D,t.Parts[0]); } Egg.Trim(D); }
+    // Tant que la terre est hors d’atteinte, tendons et griffes restent une promesse.
+    void Sprout() { foreach(var id in Egg!.Chosen.Append(Egg.Gift).Where(id=>id!="")) { var t=Tree.Get(id); bool early=t.Parts.Length>0 && Design.Info(t.Parts[0]).Group is Group.Leg or Group.Arm && !G.Known.Contains("patte"); if(t.Parts.Length>0 && !early && !t.Parts.Any(D.Has) && D.Parts.Count<Design.MaxParts) Game.Graft(D,t.Parts[0]); } Egg.Trim(D); }
     public bool Mutate(string id)
     {
         if(Egg==null) return false; string no=Egg.Refusal(id); Remember();

@@ -109,7 +109,7 @@ public partial class Game : Node3D
         Space.Gate?.QueueFree(); Space.Gate=null; Space.Won=false; Space.Restore();
         foreach(var d in Drops) d.Node.QueueFree(); foreach(var x in Sites) x.Node.QueueFree(); foreach(var e in Eggs) e.Node.QueueFree(); foreach(var b in Bolts) b.Node.QueueFree(); foreach(var a in Alarms) a.Node.QueueFree();
         Drops.Clear(); Sites.Clear(); Eggs.Clear(); Bolts.Clear(); Alarms.Clear(); Tips.Clear(); Seen.Clear(); Recipes.Clear(); Affine.Clear(); Affine.Add(1); Array.Clear(Explored); Visited.Clear(); OpenChest=null; Weather=""; weatherTime=80; Event=""; nextEvent=230; brood=0; Clutch=3; GeneId=1; Raised=Wintered=Passed=Tribal=false; Notes.Clear(); Chronicle.Clear(); labs.Clear(); lastSeason=-1; signal=0; ghost?.QueueFree(); ghost=null; ghostOwner=null; ghostId="";
-        Heroes.Clear(); Beasts.Clear(); Shards.Clear(); Towns.Clear(); Food.Clear(); Raiders.Clear(); Home=null; Floats.Clear(); Kinds.Clear(); Known.Clear();
+        Figure.Forget(); Heroes.Clear(); Beasts.Clear(); Shards.Clear(); Towns.Clear(); Food.Clear(); Raiders.Clear(); Home=null; Floats.Clear(); Kinds.Clear(); Known.Clear();
     }
     internal void Fresh(int players,int seed=0)
     {
@@ -128,7 +128,7 @@ public partial class Game : Node3D
         Enlist(Design.Germ(),blood);
         if(players>1) { var twin=blood.Clone(); twin.Id=++GeneId; for(int i=0;i<14;i++) twin.Body[i]=F(-.6f,.6f); Enlist(Second(),twin); }
         foreach(var h in Heroes) foreach(var t in origin.Traits) foreach(var p in Tree.Get(t).Parts) Known.Add(p);
-        Kin=new(){Id=900,Land=true,D=Heroes[0].Plan,Base=1.4f,Clan=1,Gene=blood};
+        Kin=new(){Id=900,Land=true,D=Heroes[0].Plan,Base=1.4f,Clan=1,Gene=blood}; foreach(var k in Kinds) Figure.Prepare(k.D);
         Drop("machoire",new(Terrain.Birth.X+3.4f,Plane,Terrain.Birth.Y-3),true);
         Drop("nageoire",new(Terrain.Birth.X-5.5f,Plane,Terrain.Birth.Y-2.4f),true);
         Drop("antenne",new(Terrain.Birth.X+2,Plane,Terrain.Birth.Y+7),true);
@@ -276,6 +276,7 @@ public partial class Game : Node3D
     }
 
     internal readonly Queue<Hero> labs=new(); // chaque joueur passe à son tour au laboratoire
+    internal void Tick(float dt) { Advance(dt,false); foreach(var h in Heroes) h.Watch(dt,false); } // pour les mesures
     void Advance(float dt,bool demo)
     {
         Time+=dt; Grace-=dt; Passage=Math.Max(0,Passage-dt);
@@ -326,7 +327,7 @@ public partial class Game : Node3D
                 int near=Beasts.Count(b=>!b.Kind.Land && !b.Backdrop && b.Friend==null && b.P.DistanceTo(h.P)<Size*33);
                 int giants=Beasts.Count(b=>b.Backdrop);
                 int wanted=Now==State.Title?9:15;
-                for(int i=0;i<3 && near<wanted;i++,near++)
+                for(int i=0;i<(near<6?3:1) && near<wanted;i++,near++)
                 {
                     float dice=R.NextSingle();
                     float ratio=dice<.46f?F(.35f,.75f):dice<.74f?F(.8f,1.2f):dice<.93f?F(1.35f,2.3f):F(2.6f,4);
@@ -352,10 +353,11 @@ public partial class Game : Node3D
                 foreach(var k in Kinds)
                 {
                     var den=NestOf(k); if(!k.Land || Terrain.Below(den)!=Terrain.Below(h.P)) continue;
-                    float away=den.DistanceTo(h.P); if(away>(k.Titan?140:125) || away<(h.Swimming?0:14)) continue;
+                    float away=den.DistanceTo(h.P); if(away>(k.Titan?140:125) || away<14 && !h.Swimming && !k.Herd) continue;
                     int have=Beasts.Count(b=>b.Kind==k && b.Friend==null),full=k.Titan?(k.Pop>=1?1:0):Math.Min(k.Herd?5:3,(int)MathF.Ceiling(k.Pop/2.2f));
                     if(have>=full || Beasts.Count>46) continue;
-                    var p=den; for(int i=0;i<8;i++) { p=den+new Vector3(F(-9,9),0,F(-9,9)); p=Land.Lay(p with { Y=den.Y }); if((Terrain.Below(p)?Land.Open(p.X,p.Z):p.Y>Terrain.Sea(p)+.3f) && !Land.Lava(p)) break; p=den; }
+                    // Un troupeau que l’on côtoie arrive par les bords, jamais sous les pattes du joueur.
+                    var p=den; float ring=away<14&&!h.Swimming?F(24,34):0,turn=F(0,Mathf.Tau); for(int i=0;i<8;i++) { p=ring>0?h.P+new Vector3(Mathf.Cos(turn+i),0,Mathf.Sin(turn+i))*ring:den+new Vector3(F(-9,9),0,F(-9,9)); p=Land.Lay(p with { Y=den.Y }); if((Terrain.Below(p)?Land.Open(p.X,p.Z):p.Y>Terrain.Sea(p)+.3f) && !Land.Lava(p)) break; p=den; }
                     if(Heroes.Any(x=>x.P.DistanceTo(p)<11)) continue;
                     bool young=!k.Titan && R.Next(5)==0; var b=new Beast(this,k,k.Base*F(.85f,1.12f),p+Vector3.Up*k.Base); if(young) b.Age=F(0,60); Beasts.Add(b);
                 }
@@ -555,6 +557,11 @@ public partial class Game : Node3D
                 return;
             }
         }
+        // Un habitant à portée de voix : on lui confie un métier.
+        if(Home!=null && h.Building<0 && Home.People.Where(f=>f.Alive&&f.Now is not (Folk.Task.Follow or Folk.Task.Raid)&&f.P.DistanceTo(h.P)<Size*1.2f+1).OrderBy(f=>f.P.DistanceTo(h.P)).FirstOrDefault() is {} villager)
+        {
+            h.Prompt=$"{use}  Donner un métier à {villager.Name}  ·  {villager.Craft}, {villager.Doing}"; if(pad.Hit(Act.Use)) { h.Talk=villager; h.Menu="metier"; h.Choice=(int)villager.Job; h.V=Vector3.Zero; pad.Swallow(); } return;
+        }
         foreach(var t in Towns)
         {
             if(t.Mine || t.Rallied || h.P.DistanceTo(t.P)>t.Radius+7 || Phase<2) continue;
@@ -608,7 +615,7 @@ public partial class Game : Node3D
     }
     Genes Individual(Genes species) { var g=species.Clone(); g.Id=++GeneId; for(int i=0;i<14;i++) g.Body[i]=Math.Clamp(g.Body[i]+F(-.6f,.6f),-1.5f,1.5f); foreach(var id in g.Copies.Keys.ToArray()) if(g.Copies[id]==3&&R.Next(4)==0&&!Tree.Get(id).Recessive) g.Copies[id]=1; return g; }
     // Bandeau de choix : ordres à la meute ou actions du nid, avec les mêmes touches.
-    internal List<(string Label,string Note,bool On,Action Do)> Choices(Hero h)=>h.Menu=="nid"&&h.Lair!=null?NestChoices(h):Beast.Orders.Select((o,i)=>(o,"",true,(Action)(()=>Command(h,(Order)i)))).ToList();
+    internal List<(string Label,string Note,bool On,Action Do)> Choices(Hero h)=>h.Menu=="nid"&&h.Lair!=null?NestChoices(h):h.Menu=="metier"&&h.Talk is {Alive:true} f?Enumerable.Range(0,9).Select(i=>(Folk.Jobs[i],"",true,(Action)(()=>{ f.Hire((Job)i); h.Say(i==0?$"{f.Name} choisira selon les besoins.":$"{f.Name}, {Folk.Jobs[i].ToLowerInvariant()}. {Folk.Duties[i]}.",3.5f); }))).ToList():Beast.Orders.Select((o,i)=>(o,"",true,(Action)(()=>Command(h,(Order)i)))).ToList();
     void Pick(Hero h)
     {
         var pad=h.Pad; h.Prompt=""; var list=Choices(h); int n=list.Count; if(h.Choice>=n) h.Choice=0; if(h.LastHurt<.3f) { h.Menu=null; return; }
@@ -623,7 +630,7 @@ public partial class Game : Node3D
         var mine=Home!.People.Where(f=>f.Lead==h).ToList();
         if(mine.Count>0) { foreach(var f in mine) f.Order(null); h.Say("Les habitants reprennent leur travail.",2.5f); return; }
         int n=0; foreach(var f in Home.People.Where(f=>f.Now!=Folk.Task.Follow && f.P.DistanceTo(h.P)<30).OrderBy(f=>f.P.DistanceTo(h.P)).Take(7)) { f.Order(h); n++; }
-        h.Say(n>0?$"{n} habitants te suivent et se battent avec toi.":"Personne à portée.",2.5f);
+        h.Say(n>0?$"{n} habitants te suivent. Ils se battent et récoltent avec toi.":"Personne à portée.",2.5f);
     }
     // ---- Carnet -----------------------------------------------------------------
     internal Hero? Reader; internal int Page;

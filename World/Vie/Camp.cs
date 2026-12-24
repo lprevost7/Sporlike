@@ -83,7 +83,7 @@ public partial class Game
         }
         if(best==null) return false;
         var y=Harvests.Of(best.Kind)!; bool pick=y.Pick>0; var (tool,tier)=y.Pick+y.Axe>0?h.Best(pick):(null,1);
-        int need=pick?y.Pick:y.Axe;
+        int need=pick?y.Pick:y.Axe; h.Chop=best.Kind; h.Chopped=Time;
         Land.Shake(best,F(-.09f,.09f)); var color=new Color(Goods.Get(y.Drops[0].Id).Color);
         if(tier<need)
         {
@@ -259,7 +259,8 @@ public partial class Game
             case "coffre": h.Prompt=$"{use}  Ouvrir le coffre"; if(pad.Hit(Act.Use)) { OpenChest=s; OpenPanel(h,0); } return true;
             case "semis": h.Prompt=s.Timer>0?$"Pousse : {(int)Math.Ceiling(s.Timer/60*100)} %".Replace("Pousse","Encore"):$"{use}  Récolter"; if(s.Timer<=0&&pad.Hit(Act.Use)) { s.Timer=60; Spill(new(){Id="baie",N=3},s.P+Vector3.Up); Spill(new(){Id="racine",N=2},s.P+Vector3.Up); Spill(new(){Id="graine"},s.P+Vector3.Up); } return true;
             case "abri": h.Prompt=$"{use}  Dormir (fatigue {h.Fatigue:0} %)"; if(pad.Hit(Act.Use)) h.Sleep(); return true;
-            case "nid": h.Prompt=$"{use}  Nid : pondre, transmettre, dormir"; if(pad.Hit(Act.Use)) { h.Menu="nid"; h.Lair=s; h.Choice=0; h.V=Vector3.Zero; pad.Swallow(); } return true;
+            // Nourrir un petit affamé passe avant le menu du nid.
+            case "nid": if(s.P.DistanceTo(h.P)>h.Size*.7f+1.5f || Pack.Any(b=>b.Food<55&&b.P.DistanceTo(h.P)<h.Size*1.6f+1&&h.Bag.Slots.Any(q=>q!=null&&Likes(b,q.Id)))) return false; h.Prompt=$"{use}  Nid : pondre, transmettre, dormir"; if(pad.Hit(Act.Use)) { h.Menu="nid"; h.Lair=s; h.Choice=0; h.V=Vector3.Zero; pad.Swallow(); } return true;
         }
         return false;
     }
@@ -273,6 +274,13 @@ public partial class Game
     {
         int n=0; foreach(var b in Pack) if(Heroes.Count==1||b.Friend==h) { b.Order=o; b.Post=b.P; n++; }
         if(o==Order.Follow||o==Order.Regroup) h.Target=null; h.Say(n==0?"Tu es seul.":$"{Beast.Orders[(int)o]}.",2); Sound.Play("note",1.6f+.1f*(int)o); Sound.Play("note",2+.1f*(int)o,-3); Fx.Burst(h.P+Vector3.Up*h.Size,new("fff2a8"),8,h.Size*.05f,h.Size*2,.6f,1);
+    }
+    // Ce qu’un éclaireur remarque autour de lui. Chaque trouvaille devient un repère sur la carte.
+    internal List<string> Survey(Vector3 p)
+    {
+        var news=new List<string>(); void Mark(Vector3 at,string text,string say) { if(Tips.Any(t=>t.Text==text&&t.P.DistanceTo(at)<60)) return; if(Tips.Count>40) Tips.RemoveAt(0); Tips.Add((at,text,900)); news.Add(say); }
+        foreach(var q in Land.Near(p,32)) { if(Terrain.Below(q.P)) continue; var (text,say)=q.Kind switch { PropKind.Ore=>("Filon de cuivre","un filon de cuivre"),PropKind.Shard=>("Cristaux","des cristaux"),PropKind.Kapok=>("Kapoks","des kapoks à ambre"),PropKind.Obsidian=>("Obsidienne","de l’obsidienne"),_=>("","") }; if(text!="") Mark(q.P,text,say); }
+        foreach(var g in Land.Gates) if(g.Top.DistanceTo(p)<45) Mark(g.Top,"Grotte","une grotte"); foreach(var k in Kinds) if(k.Titan&&k.Pop>=1&&!Terrain.Below(k.Nest)&&k.Nest.DistanceTo(p)<70) Mark(k.Nest,k.Title,$"un titan, {k.Title}"); foreach(var t in Towns) if(!t.Mine&&t.P.DistanceTo(p)<60) Mark(t.P,t.Name,$"le peuple {t.Name}"); return news;
     }
     internal void Scout(Beast b)
     {

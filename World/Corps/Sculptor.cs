@@ -126,9 +126,11 @@ internal static class Sculptor
 
     // Finesse des mailles : de près, pendant une retouche, et de loin (qui sert aussi à projeter l’ombre).
     public const float Fine=.035f,Quick=.05f,Coarse=.075f;
-    public static ArrayMesh Build(Design d,float cell=Fine)
+    public static ArrayMesh Build(Design d,float cell=Fine)=>Model(d,cell).Mesh();
+    // Calcul pur, sans appel au moteur : il peut se faire en tâche de fond.
+    public static Draft Model(Design d,float cell)
     {
-        var g=new Draft(); var skin=new Profile(d); if(d.Ship) { Hull(g,skin,d); return g.Mesh(); }
+        var g=new Draft(); var skin=new Profile(d); if(d.Ship) { Hull(g,skin,d); return g; }
         var flesh=new Flesh(skin); float ground=-Stand(d),middle=(skin.Front+skin.Back)*.5f; int order=0;
         foreach(var p in d.Parts)
         {
@@ -144,7 +146,7 @@ internal static class Sculptor
             if(leg) Leg(flesh,p,at.Origin,ground,1+order%2*.49f,1+(order+1)%2*.49f,at.Origin.Z<middle); else Soft(flesh,p,at);
             order++;
         }
-        flesh.Into(g,cell); return g.Mesh();
+        flesh.Into(g,cell); return g;
     }
     static readonly Transform3D Mirror=new(new Basis(new(-1,0,0),new(0,1,0),new(0,0,1)),Vector3.Zero);
     // Le vaisseau garde une coque tournée, faite d’anneaux.

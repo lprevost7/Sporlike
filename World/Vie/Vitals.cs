@@ -21,7 +21,7 @@ internal sealed partial class Hero
     public readonly HashSet<string> Ripe=new(); // mutations que le vécu a rendues possibles
     public readonly Dictionary<string,string> Closed=new(); // voies fermées pour toujours, et par quel choix
     public Design? Project; public string Aim=""; // corps et mutation visés
-    public int HeirId,Fed; public Site? Lair;
+    public int HeirId,Fed; public Site? Lair; public Folk? Talk;
     public string Death="";
     public Kit Bag=Kit.Of(4); public int Slot;
     public Stack? cloth,pouch,light;
@@ -57,6 +57,7 @@ internal sealed partial class Hero
             new("Perception",s.Sense+m.Sense,true,.2f,One),new("Discrétion",m.Stealth,true,.04f,Pct),new("Vision de nuit",m.Night+s.Night*.35f,true,.04f,Pct),new("Travail",s.Work+m.Craft*2,true,.2f,One),new("Lien",s.Charm+m.Social,true,.2f,One) };
     }
 
+    public PropKind? Chop; public float Chopped=-99; // dernière ressource frappée : ceux qui te suivent t’imitent
     public float Meal;
     public void Refresh() { M=Gene.Effect(); if(Bag!=null) Fit(); }
     public int Room=>Math.Clamp(2+(Hands>0?2:0)+(Hands>1?1:0)+(int)M.Carry+(pouch==null?0:Goods.Get(pouch.Id).Slots),2,20);
@@ -243,7 +244,7 @@ internal sealed partial class Hero
         ITarget? best=null; float score=17;
         foreach(var t in G.Foes(this)) { var d=t.Where-P; float far=d.Length(); if(far<score && far>.1f && (d/far).Dot(Front)>.72f) { score=far; best=t; } }
         if(best==null) return Front*speed+Vector3.Up*1.6f;
-        var to=best.Where-(P+Front*Size*.6f+Vector3.Up*Size*.2f); float time=to.Length()/speed; return to.Normalized()*speed+Vector3.Up*3.5f*time;
+        var to=best.Where-(P+Front*Size*.5f+Vector3.Up*Size*.55f); float time=to.Length()/speed; return to.Normalized()*speed+Vector3.Up*3.5f*time;
     }
     void Unleash()
     {
@@ -257,7 +258,7 @@ internal sealed partial class Hero
             case "feu":
                 if(Swimming) { Say("Pas sous l’eau.",1.5f); return; }
                 Pay(2.6f,1.5f); Fig.Jaw=1; G.Breath(this,level,Plan.Has("glande")); break;
-            case "venin": Pay(1.4f,.8f); Fig.Jaw=1; G.Shoot("venin",P+Front*Size*.6f+Vector3.Up*Size*.2f,Sight(17),this,Force*.45f*level*MathF.Pow(Size,1.2f)); break;
+            case "venin": Pay(1.4f,.8f); Fig.Jaw=1; G.Shoot("venin",P+Front*Size*.5f+Vector3.Up*Size*.55f,Sight(17),this,Force*.45f*level*MathF.Pow(Size,1.2f)); break;
             case "spores": Pay(4,11); G.Cloud(this,5+level); break;
             case "choc": Pay(5,8); G.Jolt(this,(Swimming?9:5)+level); break;
             case "echo": Pay(.8f,5); Reveal=6+2*level; G.Ping(this); break;

@@ -290,7 +290,7 @@ public partial class Game
     internal readonly bool[] Explored=new bool[48*48]; internal const float MapSpan=1300;
     float scout; internal readonly HashSet<Biome> Visited=new();
     internal static int MapCell(Vector3 p) { int x=(int)((p.X/MapSpan+.5f)*48),z=(int)(((p.Z-Terrain.Core.Z)/MapSpan+.5f)*48); return x<0||z<0||x>47||z>47?-1:z*48+x; }
-    void Reveal(Vector3 p,int r) { int c=MapCell(p); if(c<0) return; for(int j=-r;j<=r;j++) for(int i=-r;i<=r;i++) { int x=c%48+i,z=c/48+j; if(x>=0&&z>=0&&x<48&&z<48&&i*i+j*j<=r*r+1) Explored[z*48+x]=true; } }
+    internal void Reveal(Vector3 p,int r) { int c=MapCell(p); if(c<0) return; for(int j=-r;j<=r;j++) for(int i=-r;i<=r;i++) { int x=c%48+i,z=c/48+j; if(x>=0&&z>=0&&x<48&&z<48&&i*i+j*j<=r*r+1) Explored[z*48+x]=true; } }
     void Remember(float dt)
     {
         scout-=dt; if(scout>0) return; scout=.7f;

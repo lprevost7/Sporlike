@@ -109,6 +109,8 @@ public partial class Hud : Control
                 var p=Project(t.P+Vector3.Up*(5+t.Level*2)); if(!r.HasPoint(p)) continue;
                 if(!t.Mine) { Say(p,t.Name,16,t.Rallied?Mint:t.Mood<0?Coral:Gold,1,true,true); if(t.Hearth<.99f) Bar(new(p.X-40,p.Y+7,80,7),t.Hearth,Coral); }
             }
+            // De près, on voit qui est qui et ce que chacun fait.
+            if(G.Home!=null) foreach(var f in G.Home.People) { float d=f.P.DistanceTo(h.P); if(d>15 || !Ahead(f.P)) continue; var p=Project(f.P+Vector3.Up*f.Size*1.15f); if(!r.HasPoint(p)) continue; Say(p+new Vector2(0,-4),d<7?$"{f.Name}, {f.Craft.ToLowerInvariant()}":f.Craft,13,Fade(f.Now==Folk.Task.Idle?Soft:Ice,Math.Min(1,(15-d)*.3f)),1,false,true); if(d<7) Say(p+new Vector2(0,11),f.Doing,12,Fade(f.Why!=""?Gold:Mint,.9f),1,false,true); }
             foreach(var f in G.AllFolk) if(f.Hp<.99f && f.P.DistanceTo(h.P)<50 && Ahead(f.P)) { var p=Project(f.P+Vector3.Up*f.Size*1.2f); if(r.HasPoint(p)) Bar(new(p.X-18,p.Y,36,5),f.Hp,f.Home.Mine?Mint:Coral); }
         }
         foreach(var f in G.Floats) if(Ahead(f.P) && f.P.DistanceTo(h.P)<(h.Craft!=null?700:130)) { var p=Project(f.P); if(r.HasPoint(p)) Say(p,f.Text,17,Fade(f.Tint,f.Life*1.6f),1,true,true); }

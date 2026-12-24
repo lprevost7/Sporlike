@@ -76,7 +76,7 @@ public partial class Hud
     void Strip(Hero h,Rect2 r,float bottom)
     {
         var list=G.Choices(h); int n=list.Count; bool nest=h.Menu=="nid",narrow=r.Size.X<900; float w=Math.Min(nest?236:128,(r.Size.X-16)/n),tall=nest?84:62,x=r.GetCenter().X-w*n/2,y=bottom-tall-44;
-        string use=h.Pad.Name(Act.Use); Say(new(r.GetCenter().X,y-12),nest?$"Au nid     {use} valider     {h.Pad.Name(Act.Dash)} fermer":$"Ordre pour {(G.Heroes.Count>1?"tes compagnons":"la meute")}, {G.Pack.Count}/{G.PackLimit} membres",15,Ice,1,true,true);
+        string use=h.Pad.Name(Act.Use); Say(new(r.GetCenter().X,y-12),nest?$"Au nid     {use} valider     {h.Pad.Name(Act.Dash)} fermer":h.Menu=="metier"?$"Quel métier pour {h.Talk?.Name} ?":$"Ordre pour {(G.Heroes.Count>1?"tes compagnons":"la meute")}, {G.Pack.Count}/{G.PackLimit} membres",15,Ice,1,true,true);
         for(int i=0;i<n;i++) { var (label,note,ok,_)=list[i]; var b=new Rect2(x+i*w+3,y,w-6,tall); bool on=i==h.Choice; Panel(b,on?new("15505a"):Fade(Ink,.88f),12,on?ok?Mint:Coral:null); if(!narrow) Say(b.Position+new Vector2(9,17),(i+1).ToString(),12,Soft); int size=narrow?nest?12:10:nest?16:14; var lines=Wrap(label,size,w-16,true); int k=Math.Min(2,lines.Count); for(int q=0;q<k;q++) Say(new(b.GetCenter().X,y+(nest?30:k>1?30:38)+q*17),lines[q],size,!ok?Soft:on?Mint:Ice,1,true); if(note!="") { var sub=Wrap(note,12,w-18); for(int q=0;q<Math.Min(2,sub.Count);q++) Say(new(b.GetCenter().X,y+tall-(sub.Count>1?24:14)+q*14),sub[q],12,ok?Soft:new("ffb3a4"),1); } }
     }
     // Frise : les étapes de la lignée tant que l’on vit en animal, les échelles du monde ensuite.

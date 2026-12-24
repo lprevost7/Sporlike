@@ -152,7 +152,7 @@ public partial class Game
     }
     internal Egg Clutchling(Vector3 p,Genes g,Design d,float time)
     {
-        var draft=new Draft{Tint=Draft.Flat(d.Skin)}; draft.Ball(Vector3.Up*.36f,new(.3f,.4f,.3f),18); draft.Tint=Draft.Flat(d.Mark); for(int i=0;i<9;i++) { float a=i*2.4f,y=.14f+.055f*i,r=.3f*Mathf.Sqrt(Math.Max(0,1-(y-.36f)*(y-.36f)/.16f)); draft.Ball(new(Mathf.Cos(a)*r*.93f,y,Mathf.Sin(a)*r*.93f),Vector3.One*(.045f+.02f*(i%3)),8); }
+        Figure.Prepare(d); var draft=new Draft{Tint=Draft.Flat(d.Skin)}; draft.Ball(Vector3.Up*.36f,new(.3f,.4f,.3f),18); draft.Tint=Draft.Flat(d.Mark); for(int i=0;i<9;i++) { float a=i*2.4f,y=.14f+.055f*i,r=.3f*Mathf.Sqrt(Math.Max(0,1-(y-.36f)*(y-.36f)/.16f)); draft.Ball(new(Mathf.Cos(a)*r*.93f,y,Mathf.Sin(a)*r*.93f),Vector3.One*(.045f+.02f*(i%3)),8); }
         var m=Terrain.Material("solid"); m.SetShaderParameter("top",1000f); var e=new Egg{P=p,Gene=g,Plan=d,Time=time,Full=time,Node=new MeshInstance3D{Mesh=draft.Mesh(),MaterialOverride=m,Position=p}}; AddChild(e.Node); Eggs.Add(e); return e;
     }
     void Incubate(float dt)
