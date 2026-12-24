@@ -180,7 +180,6 @@ public partial class Hud
         float s=Math.Min(a.Size.Y-60,a.Size.X*.5f),x=a.Position.X+22,y=a.Position.Y+30; chartAge-=1/60f; if(chart==null||chartAge<=0) { chartAge=1.5f; chart=G.Chart(chart); }
         Panel(new(x-4,y-4,s+8,s+8),Deep,10); DrawTextureRect(chart,new(x,y,s,s),false); Vector2 At(Vector3 p)=>new(x+(p.X/Game.MapSpan+.5f)*s,y+((p.Z-Terrain.Core.Z)/Game.MapSpan+.5f)*s); bool Known(Vector3 p) { int c=Game.MapCell(p); return c>=0&&G.Explored[c]; }
         foreach(var g in G.Land.Gates) if(Known(g.Top)||G.Tips.Any(t=>t.P.DistanceTo(g.Top)<5)) { DrawCircle(At(g.Top),5,Ink,true,-1,true); DrawArc(At(g.Top),5,0,Mathf.Tau,16,Ice,1.5f,true); }
-        foreach(var road in G.Roads.All) if(road.Drawn>1 && (road.Home.Mine||Known(road.Home.P))) { var line=road.Line.Take(road.Drawn+1).Where((_,i)=>i%4==0||i==road.Drawn).Select(At).ToArray(); if(line.Length>1) DrawPolyline(line,road.Ally!=null?Gold:new("d9c19a"),road.Ally!=null?2.2f:1.6f,true); }
         foreach(var t in G.Towns) if(Known(t.P)) { DrawRect(new(At(t.P)-Vector2.One*5,Vector2.One*10),t.Mine?Mint:t.Rallied?Sky:Gold); Say(At(t.P)+new Vector2(0,-9),t.Name,12,Ice,1,true,true); }
         foreach(var k in G.Kinds) if(k.Titan&&k.Pop>=1&&!Terrain.Below(k.Nest)&&(Known(k.Nest)||G.Tips.Any(t=>t.Text==k.Title))) { DrawCircle(At(k.Nest),6,Coral,true,-1,true); Say(At(k.Nest)+new Vector2(0,-9),k.Title,12,Coral,1,true,true); }
         if(G.CampAt is {} c&&G.Home==null) DrawColoredPolygon(new[]{At(c)+new Vector2(0,-8),At(c)+new Vector2(7,5),At(c)+new Vector2(-7,5)},Mint); foreach(var t in G.Tips) if(t.Text=="Ta dépouille") DrawCircle(At(t.P),5,Violet,true,-1,true);
@@ -194,7 +193,7 @@ public partial class Hud
     void PageTribe(Rect2 a)
     {
         var t=G.Home; if(t==null) return; float x=a.Position.X+22,y=a.Position.Y+36; Say(new(x,y),$"{t.Name}, {Town.Ages[t.Level].ToLowerInvariant()}",22,Ice,0,true); Say(new(x,y+24),$"{t.People.Count} habitants pour {t.Room} places",15,Soft);
-        for(int i=0;i<Town.Goods;i++) { DrawCircle(new(x+6+i*84,y+52),5,Town.GoodColors[i],true,-1,true); Say(new(x+16+i*84,y+57),$"{t.Stock[i]}",16,t.Full(i)?Gold:Ice,0,true); if(i<4) Say(new(x+19+i*84+Wide($"{t.Stock[i]}",16,true),y+57),$"/{t.Cap(i)}",12,Soft); Say(new(x+16+i*84,y+73),Town.GoodNames[i],12,Soft); }
+        for(int i=0;i<Town.Goods;i++) { DrawCircle(new(x+6+i*84,y+52),5,Town.GoodColors[i],true,-1,true); Say(new(x+16+i*84,y+57),$"{t.Stock[i]}",16,Ice,0,true); Say(new(x+16+i*84,y+73),Town.GoodNames[i],12,Soft); }
         // Métiers : on répartit les bras, chacun fait le reste.
         float my=y+104; int free=t.People.Count(f=>f.Job==Job.Libre); Say(new(x,my),"Métiers",17,Ice,0,true); Say(new(x+408,my),$"{free} libre{(free>1?"s":"")}, au plus utile",13,Soft,2); string tell=""; for(int i=1;i<9;i++)
         {

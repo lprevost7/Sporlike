@@ -34,26 +34,4 @@ public partial class Probe
         // Sauvegarde
         foreach(var f in t.People) f.Hire(Job.Libre); t.Assign(Job.Bucheron,1); t.Assign(Job.Eclaireur,1); string names=string.Join(",",t.People.Select(f=>f.Name+f.Job)); var snap=System.Text.Json.JsonSerializer.Deserialize<Snapshot>(System.Text.Json.JsonSerializer.Serialize(G.Capture()))!; G.Restore(snap); await Wait(5); Check(string.Join(",",G.Home!.People.Select(f=>f.Name+f.Job))==names,"noms et métiers retrouvés après une reprise");
     }
-
-    // Entrepôt et routes : l’effet se mesure en charges rendues, pas en texte.
-    async Task Depots()
-    {
-        G.Blind=true; G.Begin(1); auto=false; await Camp(2); G.Safe=true; Bot=Me; var t=G.Home!; await Wait(600);
-        Check(G.Roads.All.Count(r=>r.Home==t)>=t.Houses.Count-1,$"{G.Roads.All.Count(r=>r.Home==t)} routes pour {t.Houses.Count} bâtiments, {G.Roads.All.Count} avec les voisins"); int wet=0,all=0; foreach(var r in G.Roads.All) foreach(var p in r.Line) { all++; if(Terrain.Sea(p)>p.Y) wet++; } Check(wet<all*.03f,$"{wet} points sur {all} dans l’eau");
-        foreach(var h in t.Houses.Where(h=>h.Kind is >=1 and <=5).ToList()) { h.Node.QueueFree(); t.Houses.Remove(h); } for(int i=0;i<4;i++) t.Stock[i]=20;
-        int cap=t.Cap(1); t.Stock[1]=cap-2; Check(t.Store(1,9)==2&&t.Full(1),$"sans entrepôt, le bois plafonne à {cap}");
-        // Un coin de forêt éloigné, avec puis sans avant-poste.
-        G.Reveal(t.P,12); foreach(var f in t.People) f.Hire(Job.Gardien); Vector3 at=default; int most=0; for(int i=0;i<900;i++) { float a=G.F(0,Mathf.Tau),d=G.F(60,110); var q=G.Land.On(t.P.X+Mathf.Cos(a)*d,t.P.Z+Mathf.Sin(a)*d); t.Stock[1]=t.Stock[2]=60; if(t.Block(Town.Depot,q)!="") continue; int n=G.Land.Near(q,40).Count(p=>Town.Gives(p.Kind)==1); if(n>most) { most=n; at=q; } }
-        Check(most>4,$"avant-poste possible à {at.DistanceTo(t.P):0} m, {most} arbres autour"); foreach(var p in G.Land.Near(t.P,58).Where(p=>Town.Gives(p.Kind)==1).ToList()) G.Land.Fell(p,float.MaxValue);
-        async Task<float> Rate() { foreach(var f in t.People) f.Hire(Job.Gardien); foreach(var f in t.People.Take(4)) f.Hire(Job.Bucheron); int sum=0; t.Stock[1]=0; for(int i=0;i<150;i++) { await Wait(60); t.Stock[0]=40; sum+=t.Stock[1]; t.Stock[1]=0; } return sum/2.5f; }
-        float before=await Rate(); var depot=t.Place(Town.Depot,at,0,1); await Wait(1800); var road=G.Roads.All.Find(r=>r.Site==depot); Check(road is {Ready:true},$"route de {road?.Length:0} m jusqu’à l’entrepôt, {road?.Length/Math.Max(1,at.DistanceTo(t.P)):0.00} fois la ligne droite"); float after=await Rate(); Check(after>before*1.3f,$"bois par minute : {before:0.0} sans entrepôt, {after:0.0} avec"); Check(t.Cap(1)==cap+60,$"réserve portée à {t.Cap(1)}");
-        for(int i=0;i<4;i++) t.Stock[i]=100; await Wait(240); Check(depot.Fill>=2,$"étagères remplies au niveau {depot.Fill} sur 4");
-        // Vitesse sur route
-        var f0=t.People[0]; var mid=road!.Line[road.Line.Count/2]; Check(G.Roads.On(mid)>.3f && G.Roads.On(mid+new Vector3(30,0,30))<=.45f,$"marche plus rapide de {G.Roads.On(mid)*100:0} % sur la route"); var watch=System.Diagnostics.Stopwatch.StartNew(); int found=0; for(int i=0;i<20;i++) if(G.Roads.Find(t.P,G.Land.On(t.P.X+G.F(-200,200),t.P.Z+G.F(-200,200)),false)!=null) found++; Check(watch.Elapsed.TotalMilliseconds/20<12,$"chemin calculé en {watch.Elapsed.TotalMilliseconds/20:0.0} ms, {found}/20 trouvés");
-        // Joueur
-        Me.pouch=null; Empty(); Me.Bag.Slots[0]=new(){Id="bois",N=8}; t.Stock[1]=0; Me.P=at+new Vector3(0,1.5f,3.6f); Me.V=Vector3.Zero; await Wait(20); Check(Me.Prompt.Contains("entrepôt"),"à l’entrepôt : "+Me.Prompt); await Tap(Act.Use); await Wait(3); Check(t.Stock[1]>=8 && Me.Bag.Slots[0]==null,"bois du joueur déposé à l’entrepôt"); t.Stock[1]=t.Cap(1)-3; Me.Bag.Slots[0]=new(){Id="bois",N=8}; await Wait(3); await Tap(Act.Use); await Wait(3); Check(Me.Bag.Slots[0]?.N==5,$"le surplus reste dans le sac : {Me.Bag.Slots[0]?.N}");
-        // Route marchande
-        var ally=G.Towns.Where(x=>!x.Mine).OrderBy(x=>x.P.DistanceTo(t.P)).First(); ally.Rally(Me); await Wait(60); var trade=G.Roads.All.Find(r=>r.Ally==ally); Check(trade!=null,$"route marchande vers {ally.Name}, {trade?.Length:0} m"); for(int i=0;i<200&&trade is {Ready:false};i++) await Wait(60); int load=0; for(int i=0;i<4;i++) t.Stock[i]=20; for(int i=0;i<240&&load<7;i++) { await Wait(60); load=ally.People.Where(f=>f.Now==Folk.Task.Trade).Select(f=>f.Load).DefaultIfEmpty(0).Max(); } Check(load==7,$"caravane chargée de {load}");
-        int roads=G.Roads.All.Count(r=>r.Site==null||r.Home.Houses.Contains(r.Site)); G.Restore(System.Text.Json.JsonSerializer.Deserialize<Snapshot>(System.Text.Json.JsonSerializer.Serialize(G.Capture()))!); await Wait(400); Check(G.Home!.Stores==1&&G.Roads.All.Count>=roads-1&&G.Roads.All.All(r=>r.Ready||r.Ally!=null),$"reprise : {G.Home.Stores} entrepôt, {G.Roads.All.Count} routes sur {roads}");
-    }
 }

@@ -145,7 +145,7 @@ internal sealed partial class Hero : ITarget
         bool sprint=Pad.Held(Act.Dash) && Stamina>.03f && wish!=Vector3.Zero;
         bool tireless=Gene.Has("carnassier")&&Gene.Has("coureur");
         if(sprint) { Stamina=Math.Max(0,Stamina-dt*(tireless?.12f:.3f)/(1+M.Stamina+(Plan.Has("echasse")?.2f:0))); Live(Drive.Run,dt*.7f); if(Gene.Practice("coureur",dt*.004f)) Master("coureur"); }
-        float speed=(Swimming?SwimSpeed:WalkSpeed)*(sprint?1.55f:1)*(Swimming||!Grounded?1:1+G.Roads.On(P)*.6f);
+        float speed=(Swimming?SwimSpeed:WalkSpeed)*(sprint?1.55f:1);
         // Avancer doucement réduit le bruit. Le stick ou Plonger maintenu suffisent.
         bool sneak=!Swimming && G.Phase>=2 && Pad.Held(Act.Down); if(sneak) speed*=.45f;
         Noise=Mathf.Lerp(Noise,wish==Vector3.Zero?.25f:sneak?.32f:sprint?1.35f:.85f,Math.Min(1,dt*4));

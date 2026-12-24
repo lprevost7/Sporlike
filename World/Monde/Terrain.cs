@@ -347,7 +347,6 @@ public partial class Terrain : Node3D
         foreach(var m in scenery) { m.SetShaderParameter("snow",snow); m.SetShaderParameter("autumn",autumn); }
     }
     public void Echo(float k) { float v=k<=0?-1:1-k; stone.SetShaderParameter("pulse",v); ((ShaderMaterial)soil.MaterialOverride).SetShaderParameter("pulse",v); }
-    public void Pave(Texture2D sheet) { var skin=(ShaderMaterial)soil.MaterialOverride; skin.SetShaderParameter("roads",sheet); skin.SetShaderParameter("paved",1f); }
     public void Source(Vector3 p) { stone.SetShaderParameter("source",p); ((ShaderMaterial)soil.MaterialOverride).SetShaderParameter("source",p); }
 
     // ---- Décor --------------------------------------------------------------

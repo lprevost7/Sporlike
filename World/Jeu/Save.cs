@@ -143,19 +143,19 @@ public partial class Game
         for(int i=0;i<Kinds.Count && i<s.Kinds.Count;i++) { var k=Kinds[i]; var x=s.Kinds[i]; k.D=x.D; k.Known=x.Known; k.Bond=x.Bond; k.Nest=V(x.Nest); k.Winter=V(x.Winter); k.Den=k.Nest; k.Base=x.Base; k.Pop=x.Pop; k.Cap=x.Cap; k.Gene=x.Gene; }
         foreach(var k in Kinds) Figure.Prepare(k.D); foreach(var h in s.Heroes) Enlist(h.Plan,h.Gene);
         Kin=new(){Id=900,Land=true,D=Heroes[0].Plan,Base=1.4f,Clan=1,Gene=Heroes[0].Gene};
-        Loading=true; foreach(var t in s.Towns)
+        foreach(var t in s.Towns)
         {
             var town=new Town(this,t.Plan,Land.On(t.X,t.Z),t.Mine,t.Plan.Name){Mood=t.Mood,Rallied=t.Rallied,Conquered=t.Conquered,Focus=t.Focus};
             Towns.Add(town); if(t.Mine) Home=town;
             t.Stock.CopyTo(town.Stock,0); foreach(var x in t.Techs) town.Techs.Add(x);
             town.Level=t.Level;
-            foreach(var h in t.Houses) if(h.Length==5 && h[0] is >=0 and <7 or Town.Depot) town.Place((int)h[0],new(h[1],0,h[2]),h[3],Math.Max(.01f,h[4]));
-            town.SetLevel(t.Level); if(t.Rallied) Roads.Trade(town,true);
+            foreach(var h in t.Houses) if(h.Length==5 && h[0] is >=0 and <7) town.Place((int)h[0],new(h[1],0,h[2]),h[3],Math.Max(.01f,h[4]));
+            town.SetLevel(t.Level);
             for(int i=0;i<t.People;i++) town.Join(town.P+new Vector3(F(-6,6),0,F(3,7)));
             foreach(var g in t.Guests) town.Join(town.P+new Vector3(F(-6,6),0,F(3,7)),g);
             if(t.Folk!=null) for(int i=0;i<Math.Min(t.Folk.Count,town.People.Count);i++) { var x=t.Folk[i].Split(' ',2); if(Enum.TryParse<Job>(x[0],out var job)&&Enum.IsDefined(job)) town.People[i].Job=job; if(x.Length>1&&x[1]!="") town.People[i].Name=x[1]; }
         }
-        Loading=false; for(int i=0;i<6;i++) { var w=Space.Worlds[i]; var x=s.Worlds[i]; w.Air=x.Air; w.Sea=x.Sea; w.Life=x.Life; w.Allied=x.Allied; w.Seen=x.Seen; w.Settled=x.Settled; }
+        for(int i=0;i<6;i++) { var w=Space.Worlds[i]; var x=s.Worlds[i]; w.Air=x.Air; w.Sea=x.Sea; w.Life=x.Life; w.Allied=x.Allied; w.Seen=x.Seen; w.Settled=x.Settled; }
         Space.Won=s.Won; Space.Restore();
         for(int i=0;i<Heroes.Count;i++)
         {

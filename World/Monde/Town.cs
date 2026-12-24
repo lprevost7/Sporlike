@@ -9,7 +9,7 @@ internal sealed class House
 {
     public int Kind;
     public Vector3 P;
-    public float Turn,Done,Hp=1; public int Fill;
+    public float Turn,Done,Hp=1;
     public MeshInstance3D Node=null!;
     public ShaderMaterial Skin=null!;
     public bool Ready=>Done>=1;
@@ -31,11 +31,8 @@ internal sealed class Town : ITarget
         new("Cercle des récits","Savoir",12,8,0,1,2.8f),
         new("Forge","Dépôt, fond la pierre",14,14,0,2,2.6f),
         new("Tour de garde","Tire sur les pillards",10,18,0,2,1.8f),
-        new("Pas de tir","Le vaisseau",0,0,0,9,5),
-        new("Entrepôt","Stocke, rapproche",12,4,0,1,3)};
-    public const int Depot=8;
-    public static readonly int[] Menu={0,1,2,3,Depot,4,5,6};
-    public static readonly int[] Yields={-1,0,1,2,4,3,-1,-1,-1};
+        new("Pas de tir","Le vaisseau",0,0,0,9,5)};
+    public static readonly int[] Yields={-1,0,1,2,4,3,-1,-1};
     // Coût de passage à l’âge suivant : vivres, bois, pierre, métal, savoir, habitants, peuples ralliés.
     public static readonly int[][] Steps={new int[7],new[]{16,24,10,0,0,6,0},new[]{30,40,36,0,18,9,0},new[]{40,40,50,30,40,12,1},new[]{60,40,60,60,80,14,2}};
 
@@ -55,15 +52,6 @@ internal sealed class Town : ITarget
     MeshInstance3D? center; Node3D? fire;
     public Figure? Rocket;
     public Vector3 Pad;
-    // Sans entrepôt, les réserves plafonnent vite et une partie des vivres se gâte.
-    public int Stores=>Houses.Count(h=>h.Kind==Depot && h.Ready);
-    public int Cap(int good)=>good==4?999:60+30*(Level-1)+60*Stores;
-    public bool Full(int good)=>Stock[good]>=Cap(good);
-    public int Store(int good,int n)
-    {
-        int k=Math.Clamp(Cap(good)-Stock[good],0,n); Stock[good]+=k; if(k<n && G.Time>brim && Mine) { brim=G.Time+240; G.Notify("Réserves pleines",$"Plus de place pour : {GoodNames[good]}. Un entrepôt ajoute 60 places et sert de dépôt.","coffre",new("ffb36b")); } return k;
-    }
-    float brim,tidy;
     public bool Starving=>Mine && Stock[0]<=0;
     public float Radius=>3+Level*.55f;
     public int Room=>4+Level+3*Houses.Count(h=>h.Kind==0 && h.Ready);
@@ -108,16 +96,16 @@ internal sealed class Town : ITarget
         G.Sound.Play("found",.8f,3);
         G.Announce(Conquered?$"{Name} se soumet":$"{Name} te rejoint",Conquered?"Ses caravanes te versent un tribut.":"Ses caravanes partagent leurs récoltes.");
         if(by!=null) G.Gain(by,60,P+Vector3.Up*4);
-        G.Unlock(Plan); G.Roads.Trade(this,false);
+        G.Unlock(Plan);
     }
 
     public int Wanted(Folk who)
     {
-        if(Focus>=0 && Can(Focus) && !Full(Focus) && Stock[0]>4) return Focus;
+        if(Focus>=0 && Can(Focus) && Stock[0]>4) return Focus;
         int best=0; float top=-1;
         for(int i=0;i<Goods;i++)
         {
-            if(!Can(i) || Full(i)) continue;
+            if(!Can(i)) continue;
             int goal=(Level<5?Steps[Level][i]:30)+(i==0?People.Count*2+6:i==1?14:i==2?10:0);
             if(i==2 && Can(3)) goal+=20;
             float need=Math.Max(0,goal-Stock[i])/(float)Math.Max(10,goal);
@@ -135,9 +123,7 @@ internal sealed class Town : ITarget
         if(Level<plan.Level) return $"Demande l’âge {Ages[plan.Level]}";
         if(Stock[1]<plan.Wood || Stock[2]<plan.Stone || Stock[3]<plan.Metal) return "Réserves insuffisantes";
         float d=new Vector2(at.X-P.X,at.Z-P.Z).Length();
-        // L’entrepôt sert d’avant-poste : il se pose loin, mais en terrain connu.
-        if(kind==Depot) { if(d>180) return "Trop loin du foyer"; int c=Game.MapCell(at); if(c<0||!G.Explored[c]) return "Terre inconnue"; if(G.Towns.Any(t=>t!=this&&t.P.DistanceTo(at)<48)) return "Trop près d’un autre peuple"; }
-        else if(d>42+Level*6) return "Trop loin du foyer";
+        if(d>42+Level*6) return "Trop loin du foyer";
         if(d<Radius+plan.Radius+.6f || Houses.Any(h=>new Vector2(h.P.X-at.X,h.P.Z-at.Z).Length()<Plans[h.Kind].Radius+plan.Radius+.2f)) return "Emplacement occupé";
         if(G.Land.Ground(at)<Terrain.Sea(at)+.25f) return "Terrain inondé";
         if(G.Land.Normal(at.X,at.Z).Y<.86f) return "Pente trop forte";
@@ -153,12 +139,12 @@ internal sealed class Town : ITarget
         Root.AddChild(h.Node);
         Houses.Add(h);
         G.Land.Clear(at,plan.Radius+.8f);
-        Dress(h); if(h.Ready) G.Roads.Link(this,h,!Mine||G.Loading);
+        Dress(h);
         return h;
     }
     void Dress(House h)
     {
-        h.Node.Mesh=Architect.House(h.Kind,Level,out float top,h.Fill);
+        h.Node.Mesh=Architect.House(h.Kind,Level,out float top);
         h.Skin.SetShaderParameter("top",top);
         h.Skin.SetShaderParameter("build",Math.Max(.08f,h.Done));
         h.Skin.SetShaderParameter("tint",new Color(Plan.Mark));
@@ -168,7 +154,7 @@ internal sealed class Town : ITarget
         if(h.Ready) return;
         h.Done=Math.Min(1,h.Done+amount);
         h.Skin.SetShaderParameter("build",Math.Max(.08f,h.Done));
-        if(h.Ready) { G.Roads.Link(this,h,false); G.Fx.Burst(h.P+Vector3.Up*2,new("ffe9b0"),18,.14f,4); G.Sound.Play("found",1.2f,-4); G.Legacy[2]+=2; }
+        if(h.Ready) { G.Fx.Burst(h.P+Vector3.Up*2,new("ffe9b0"),18,.14f,4); G.Sound.Play("found",1.2f,-4); G.Legacy[2]+=2; }
     }
     void Dress()
     {
@@ -179,7 +165,7 @@ internal sealed class Town : ITarget
         center=new(){Mesh=Architect.Heart(Level,Radius),MaterialOverride=skin,Position=P};
         Root.AddChild(center);
         if(Level<4) { fire=Fx.Flame(.8f+Level*.2f); fire.Position=P+Vector3.Up*(Level==1?.5f:Level==2?1.1f:1.7f); Root.AddChild(fire); }
-        foreach(var h in Houses) Dress(h); G.Roads.Pave(this);
+        foreach(var h in Houses) Dress(h);
     }
     public string Missing()
     {
@@ -221,7 +207,7 @@ internal sealed class Town : ITarget
     }
     public void Block(ref Vector3 p,float girth)
     {
-        if(Math.Abs(p.X-P.X)>190 || Math.Abs(p.Z-P.Z)>190) return;
+        if(Math.Abs(p.X-P.X)>60 || Math.Abs(p.Z-P.Z)>60) return;
         Push(ref p,P,Radius*.42f+girth*.2f);
         foreach(var h in Houses) if(h.Kind is not (1 or 7)) Push(ref p,h.P,Plans[h.Kind].Radius*.62f+girth*.2f);
     }
@@ -262,9 +248,7 @@ internal sealed class Town : ITarget
     void Live(float dt)
     {
         hunger-=dt;
-        if(hunger<=0) { hunger=9; Stock[0]=Math.Max(0,Stock[0]-(People.Count+3)/4-(Stores==0?Math.Max(0,Stock[0]-20)/30:0)); }
-        // Les rayonnages se remplissent à vue d’œil.
-        tidy-=dt; if(tidy<=0) { tidy=3; int fill=Math.Clamp((Stock[0]+Stock[1]+Stock[2]+Stock[3])*5/Math.Max(1,Cap(0)*4),0,4); foreach(var h in Houses) if(h.Kind==Depot && h.Fill!=fill) { h.Fill=fill; Dress(h); } }
+        if(hunger<=0) { hunger=9; Stock[0]=Math.Max(0,Stock[0]-(People.Count+3)/4); }
         birth-=dt;
         if(birth<=0 && People.Count<Room && Stock[0]>=6)
         {
@@ -295,7 +279,7 @@ internal sealed class Town : ITarget
             trade-=dt;
             if(trade<=0)
             {
-                trade=(Conquered?26:19)-(G.Roads.Trading(this)?5:0);
+                trade=Conquered?26:19;
                 var f=People.Find(x=>x.Now==Folk.Task.Idle);
                 f?.Trade(G.Home.P,G.R.Next(G.Home.Level>=3?5:3));
             }
@@ -365,7 +349,7 @@ internal static class Architect
     }
 
     // Même plan, même emplacement, quatre âges d’architecture.
-    public static ArrayMesh House(int kind,int level,out float top,int fill=2)
+    public static ArrayMesh House(int kind,int level,out float top)
     {
         var g=new Draft(); top=4;
         int age=level<=1?0:level==2?1:level==3?2:3;
@@ -445,13 +429,6 @@ internal static class Architect
                 g.Tint=Draft.Glow("8fe9ff"); g.Drum(V(0,.66f,0),.16f,4.3f,4.3f,20); g.Tint=Draft.Flat("8f99a3"); g.Drum(V(0,.7f,0),.16f,4,4,20);
                 g.Tint=Draft.Flat("e06b4f"); foreach(int s in new[]{-1,1}) { g.Box(V(s*4.1f,3,0),V(.35f,5,.35f)); g.Box(V(s*3.4f,5.2f,0),V(1.6f,.3f,.3f)); }
                 top=7; break;
-            case 8:
-                // Une halle ouverte : on voit les réserves monter.
-                g.Tint=Draft.Flat(age<2?"8a6a48":"9a948c"); g.Box(V(0,-.05f,0),V(5,.7f,4)); g.Tint=Draft.Flat(age<2?"6b4b31":age==2?"cfc6b6":"c3cbd3"); foreach(float x in new[]{-2.25f,0,2.25f}) foreach(float z in new[]{-1.75f,1.75f}) g.Box(V(x,1.5f,z),V(.24f,2.7f,.24f)); g.Box(V(0,1.35f,-1.8f),V(4.6f,2.2f,.12f));
-                g.Tint=Tinted; for(int s=-1;s<=1;s+=2) g.Box(V(0,3.15f,s*1.05f),V(5.5f,.16f,2.6f),new Basis(Vector3.Right,s*.42f)); g.Tint=Draft.Flat("4b3527"); g.Box(V(0,3.68f,0),V(5.6f,.16f,.2f));
-                for(int i=0;i<fill*3;i++) { float x=-1.85f+i%4*1.2f,z=i/4%2==0?-1.1f:.1f,y=.62f+i/8*.78f; if(i%3==0) { g.Tint=Draft.Flat("b98a55"); g.Box(V(x,y,z),V(.8f,.72f,.8f)); } else if(i%3==1) { g.Tint=Draft.Flat("8a5a34"); g.Drum(V(x,y-.36f,z),.76f,.34f,.34f,9); g.Tint=Draft.Flat("ff9a4d"); g.Ball(V(x,y+.4f,z),V(.28f,.14f,.28f),7); } else { g.Tint=Draft.Flat("c9a06a"); for(int k=0;k<3;k++) g.Tube(new[]{V(x-.5f,y-.22f+k/2*.3f,z-.18f+k%2*.36f),V(x+.5f,y-.22f+k/2*.3f,z-.18f+k%2*.36f)},new[]{.17f,.17f},7); } }
-                if(age>=2) { g.Tint=Draft.Glow("ffd88a"); g.Ball(V(-2.25f,2.5f,2),V(.17f,.2f,.17f),8); g.Ball(V(2.25f,2.5f,2),V(.17f,.2f,.17f),8); }
-                top=4; break;
         }
         return g.Mesh();
     }

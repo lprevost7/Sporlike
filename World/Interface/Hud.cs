@@ -110,7 +110,7 @@ public partial class Hud : Control
                 if(!t.Mine) { Say(p,t.Name,16,t.Rallied?Mint:t.Mood<0?Coral:Gold,1,true,true); if(t.Hearth<.99f) Bar(new(p.X-40,p.Y+7,80,7),t.Hearth,Coral); }
             }
             // De près, on voit qui est qui et ce que chacun fait.
-            if(G.Home!=null) foreach(var f in G.Home.People) { float d=f.P.DistanceTo(h.P); if(d>15 || !Ahead(f.P)) continue; var p=Project(f.P+Vector3.Up*f.Size*1.15f); if(!r.HasPoint(p)) continue; Say(p+new Vector2(0,-4),d<7?$"{f.Name}, {f.Craft.ToLowerInvariant()}":f.Craft,13,Fade(f.Now==Folk.Task.Idle?Soft:Ice,Math.Min(1,(15-d)*.3f)),1,false,true); if(d<7) Say(p+new Vector2(0,11),f.Doing,12,Fade(f.Why!=""?Gold:Mint,.9f),1,false,true); }
+            if(G.Home!=null) { var used=new List<Vector2>(); foreach(var f in G.Home.People.Where(f=>f.P.DistanceTo(h.P)<15).OrderBy(f=>f.P.DistanceTo(h.P))) { float d=f.P.DistanceTo(h.P); if(!Ahead(f.P)) continue; var p=Project(f.P+Vector3.Up*f.Size*1.15f); if(!r.HasPoint(p) || used.Any(q=>Math.Abs(q.X-p.X)<74&&Math.Abs(q.Y-p.Y)<30)) continue; used.Add(p); Say(p+new Vector2(0,-4),d<7?$"{f.Name}, {f.Craft.ToLowerInvariant()}":f.Craft,13,Fade(f.Now==Folk.Task.Idle?Soft:Ice,Math.Min(1,(15-d)*.3f)),1,false,true); if(d<7) Say(p+new Vector2(0,11),f.Doing,12,Fade(f.Why!=""?Gold:Mint,.9f),1,false,true); } }
             foreach(var f in G.AllFolk) if(f.Hp<.99f && f.P.DistanceTo(h.P)<50 && Ahead(f.P)) { var p=Project(f.P+Vector3.Up*f.Size*1.2f); if(r.HasPoint(p)) Bar(new(p.X-18,p.Y,36,5),f.Hp,f.Home.Mine?Mint:Coral); }
         }
         foreach(var f in G.Floats) if(Ahead(f.P) && f.P.DistanceTo(h.P)<(h.Craft!=null?700:130)) { var p=Project(f.P); if(r.HasPoint(p)) Say(p,f.Text,17,Fade(f.Tint,f.Life*1.6f),1,true,true); }
@@ -187,16 +187,16 @@ public partial class Hud : Control
         {
             float px=x+16+i%2*100,py=y+50+i/2*26;
             DrawCircle(new(px+5,py-5),5,Town.GoodColors[i],true,-1,true);
-            bool full=t.Full(i); if(i<4) Bar(new(px+16,py+4,74,3),Math.Min(1,t.Stock[i]/(float)t.Cap(i)),full?Coral:Fade(Town.GoodColors[i],.7f)); Say(new(px+16,py),$"{t.Stock[i]}",15,i==0&&t.Stock[0]<5?Coral:full?Gold:Ice,0,true); Say(new(px+18+Wide($"{t.Stock[i]}",15,true),py),Town.GoodNames[i],13,G.Home!.Focus==i?Gold:Soft);
+            Say(new(px+16,py),$"{t.Stock[i]}",15,i==0&&t.Stock[0]<5?Coral:Ice,0,true); Say(new(px+18+Wide($"{t.Stock[i]}",15,true),py),Town.GoodNames[i],13,G.Home!.Focus==i?Gold:Soft);
         }
     }
     void Plans(Hero h,Rect2 r)
     {
-        int n=Town.Menu.Length; bool narrow=r.Size.X<800;
+        int n=Town.Plans.Length-1; bool narrow=r.Size.X<800;
         float w=narrow?(r.Size.X-20)/n:124,x=r.GetCenter().X-w*n/2,y=r.End.Y-88;
         for(int i=0;i<n;i++)
         {
-            var p=Town.Plans[Town.Menu[i]]; bool on=Town.Menu[i]==h.Building,open=G.Home!.Level>=p.Level;
+            var p=Town.Plans[i]; bool on=i==h.Building,open=G.Home!.Level>=p.Level;
             var b=new Rect2(x+i*w+3,y,w-6,78);
             Panel(b,on?new("15505a"):Fade(Ink,.8f),10,on?Mint:null);
             var name=Wrap(narrow?p.Name.Split(' ')[0]:p.Name,narrow?11:14,w-12,true);
