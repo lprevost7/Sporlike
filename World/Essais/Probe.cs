@@ -21,7 +21,7 @@ public partial class Probe : Node
     }
     async void Run()
     {
-        try { await Wait(3); if(mode=="vues") await Views(); else if(mode=="essais") await Trials(); else if(mode=="cite") await City(); else if(mode=="metiers") await Trades(); else if(mode=="duo") await Duo(); else if(mode=="hiver") await Winter(); else if(mode=="mesure") await Measure(); else if(mode=="lignee") await Lineage(); else { await Campaign(); if(failures==0) await Duo(); } }
+        try { Game.Trace=true; await Wait(3); if(mode=="vues") await Views(); else if(mode=="essais") await Trials(); else if(mode=="cite") await City(); else if(mode=="metiers") await Trades(); else if(mode=="duo") await Duo(); else if(mode=="hiver") await Winter(); else if(mode=="mesure") await Measure(); else if(mode=="lignee") await Lineage(); else { await Campaign(); if(failures==0) await Duo(); } }
         catch(Exception e) { GD.PrintErr("ÉCHEC "+e); failures++; }
         GD.Print(failures==0?"PROBE OK":$"PROBE ÉCHECS {failures}");
         GetTree().Quit(failures==0?0:1);
@@ -176,6 +176,7 @@ public partial class Probe : Node
         var d=to-Bot.P; d.Y=0;
         if(d.Length()<=close) { Bot.Pad.BotMove=Vector2.Zero; return; }
         d=d.Normalized();
+        if(!Terrain.Below(Bot.P)) { foreach(var k in G.Kinds) if(k.Titan&&k.Pop>=1&&!Terrain.Below(k.Nest)&&to.DistanceTo(k.Nest)>30) { var o=k.Nest-Bot.P; o.Y=0; float l=o.Length(); if(l<30&&l>1&&d.Dot(o/l)>.1f) { var side=new Vector3(-o.Z,0,o.X)/l; d=(side*(side.Dot(d)<0?-1:1)-(o/l)*(l<22?.5f:0)).Normalized(); } } for(int i=1;i<8&&(G.Land.Lava(G.Land.Lay(Bot.P+d*5))||G.Land.Lava(G.Land.Lay(Bot.P+d*2.5f)));i++) d=d.Rotated(Vector3.Up,(i%2==0?-1:1)*i*.45f); }
         Vector3 right=new(Mathf.Cos(Bot.Yaw),0,-Mathf.Sin(Bot.Yaw)),ahead=new(-Mathf.Sin(Bot.Yaw),0,-Mathf.Cos(Bot.Yaw));
         Bot.Pad.BotMove=new(d.Dot(right),-d.Dot(ahead));
     }

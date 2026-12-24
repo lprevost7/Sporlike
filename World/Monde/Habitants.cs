@@ -38,6 +38,7 @@ internal sealed class Folk : ITarget
         Hp-=damage/(26*MathF.Pow(Size,1.2f)*(1+Fig.Plan.Totals.Guard*.1f+Home.Level*.12f+(Job==Job.Gardien?.6f:0))*(Home.Techs.Contains("medecine")?1.5f:1));
         Fig.Flash=1; P+=(P-from).Normalized()*.3f; G.Fx.Burst(P,new("ff7a66"),6,Size*.06f,Size*2);
         if(by!=null && !Home.Mine && Now!=Task.Raid) { Home.Mood=Math.Max(-60,Home.Mood-8); Now=Task.Raid; goal=by.P; }
+        if(!Alive && Home.Mine && Game.Trace) GD.Print($"          perte {Name} {Craft} {Doing} à {P.DistanceTo(Home.P):0} m du foyer, près de {string.Join(", ",G.Beasts.Where(b=>b.P.DistanceTo(P)<9).Select(b=>b.Label+(b.Friend!=null?"*":"")).Concat(G.AllFolk.Where(f=>f.Now==Task.Raid&&f.P.DistanceTo(P)<9).Select(f=>f.Home.Name)))}");
         if(!Alive) { G.Fx.Burst(P,new("ffe0b0"),14,Size*.1f,Size*2.5f); if(by!=null) { G.Legacy[0]+=1.5f; G.Gain(by,3,P); } }
     }
     public void Raid(Vector3 target) { Now=Task.Raid; goal=target; Drop(); }
@@ -114,7 +115,8 @@ internal sealed class Folk : ITarget
         if(Home.Mine && Now!=Task.Raid)
         {
             // Un ennemi proche passe avant le travail. Le gardien le voit venir de loin, et chasse aussi les bêtes.
-            bool guard=Now==Task.Patrol; ITarget? foe=G.Raiders.Find(r=>r.Alive && r.P.DistanceTo(P)<(guard?34:11)); if(foe==null && guard) foe=G.Beasts.Find(b=>b.Kind.Hunter&&!b.Kind.Titan&&b.Friend==null&&b.Alive&&b.P.DistanceTo(Home.P)<34&&b.P.DistanceTo(P)<26);
+            // L’alerte rassemble gardiens et habitants libres autour du foyer. L’éclaireur, lui, évite le combat.
+            bool guard=Now==Task.Patrol,muster=guard||Job==Job.Libre&&Now!=Task.Scout&&P.DistanceTo(Home.P)<40; ITarget? foe=Now==Task.Scout?null:muster&&Home.Alarm is {Alive:true} thief?thief:G.Raiders.Find(r=>r.Alive && r.P.DistanceTo(P)<11); if(foe==null && guard) foe=G.Beasts.Find(b=>b.Kind.Hunter&&!b.Kind.Titan&&b.Friend==null&&b.Alive&&b.P.DistanceTo(Home.P)<34&&b.P.DistanceTo(P)<26);
             if(foe!=null) { if(Walk(foe.Where,Size*.8f+foe.Girth*.5f,1.3f)) Bite(foe); goto pose; }
         }
         switch(Now)

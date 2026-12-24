@@ -47,6 +47,7 @@ internal sealed class Town : ITarget
     public readonly List<Folk> People=new();
     public float Mood,Hearth=1;
     public bool Rallied,Conquered;
+    public Folk? Alarm; // le pillard le plus proche du foyer
     float birth=6,hunger,raid=70,trade=8,grow=140,shot;
     public readonly Node3D Root=new();
     MeshInstance3D? center; Node3D? fire;
@@ -110,7 +111,7 @@ internal sealed class Town : ITarget
             if(i==2 && Can(3)) goal+=20;
             float need=Math.Max(0,goal-Stock[i])/(float)Math.Max(10,goal);
             if(i==0 && Stock[0]<10) need+=2;
-            float value=need/(1+People.Count(f=>f.Good==i)*1.3f)+.01f*(5-i);
+            float value=need/(1+People.Count(f=>f.Good==i)*1.3f)+.4f/(20+Stock[i]);
             if(value>top) { top=value; best=i; }
         }
         return best;
@@ -247,6 +248,7 @@ internal sealed class Town : ITarget
     }
     void Live(float dt)
     {
+        Alarm=G.Raiders.Where(r=>r.Alive && r.P.DistanceTo(P)<38).MinBy(r=>r.P.DistanceSquaredTo(P));
         hunger-=dt;
         if(hunger<=0) { hunger=9; Stock[0]=Math.Max(0,Stock[0]-(People.Count+3)/4); }
         birth-=dt;
@@ -288,9 +290,10 @@ internal sealed class Town : ITarget
         Hearth=Math.Min(1,Hearth+dt*.004f);
         // Les raids restent rares et annoncés, un reproche fréquent fait à Spore.
         if(Mood<20 && G.Home.Level>=2) raid-=dt;
-        if(raid<=0)
+        // Un seul raid à la fois sur l’île, quel que soit le nombre de peuples hostiles.
+        if(raid<=0 && G.Time>G.Truce)
         {
-            raid=200;
+            raid=200; G.Truce=G.Time+150;
             int n=0;
             foreach(var f in People.Where(f=>f.Now==Folk.Task.Idle).Take(1+G.Home.Level)) { f.Raid(G.Home.P+new Vector3(G.F(-3,3),0,G.F(-3,3))); n++; }
             if(n>0) { G.Announce("Pillards en approche",$"{n} guerriers de {Name} marchent sur ton foyer."); G.Sound.Play("bad",.6f,4); }

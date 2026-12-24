@@ -42,7 +42,7 @@ public partial class Game : Node3D
     internal Random R=new(1);
     internal float F(float a,float b)=>a+(b-a)*R.NextSingle();
     internal IEnumerable<Folk> AllFolk=>Towns.SelectMany(t=>t.People);
-    internal List<Folk> Raiders=new();
+    internal List<Folk> Raiders=new(); internal static bool Trace; internal float Truce;
 
     // Progression
     internal int Phase,Dna=30,Children;
@@ -109,7 +109,7 @@ public partial class Game : Node3D
         Space.Gate?.QueueFree(); Space.Gate=null; Space.Won=false; Space.Restore();
         foreach(var d in Drops) d.Node.QueueFree(); foreach(var x in Sites) x.Node.QueueFree(); foreach(var e in Eggs) e.Node.QueueFree(); foreach(var b in Bolts) b.Node.QueueFree(); foreach(var a in Alarms) a.Node.QueueFree();
         Drops.Clear(); Sites.Clear(); Eggs.Clear(); Bolts.Clear(); Alarms.Clear(); Tips.Clear(); Seen.Clear(); Recipes.Clear(); Affine.Clear(); Affine.Add(1); Array.Clear(Explored); Visited.Clear(); OpenChest=null; Weather=""; weatherTime=80; Event=""; nextEvent=230; brood=0; Clutch=3; GeneId=1; Raised=Wintered=Passed=Tribal=false; Notes.Clear(); Chronicle.Clear(); labs.Clear(); lastSeason=-1; signal=0; ghost?.QueueFree(); ghost=null; ghostOwner=null; ghostId="";
-        Figure.Forget(); Heroes.Clear(); Beasts.Clear(); Shards.Clear(); Towns.Clear(); Food.Clear(); Raiders.Clear(); Home=null; Floats.Clear(); Kinds.Clear(); Known.Clear();
+        Figure.Forget(); Heroes.Clear(); Beasts.Clear(); Shards.Clear(); Towns.Clear(); Truce=0; Food.Clear(); Raiders.Clear(); Home=null; Floats.Clear(); Kinds.Clear(); Known.Clear();
     }
     internal void Fresh(int players,int seed=0)
     {

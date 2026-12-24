@@ -490,6 +490,8 @@ internal static class Bestiary
                 var site=g.Land.Sites.Find(s=>s.Kind==b).P; float a=r.NextSingle()*Mathf.Tau,d=(b==Biome.Forest?95:12)+r.NextSingle()*(b==Biome.Forest?85:95);
                 p=g.Land.On(site.X+Mathf.Cos(a)*d,site.Y+Mathf.Sin(a)*d);
                 if(g.Land.Where(p)!=b || p.Y-Terrain.Sea(p)<(b==Biome.Swamp?.3f:2) || g.Land.Normal(p.X,p.Z).Y<(t<500?.86f:.7f) || g.Land.Lava(p)) continue;
+                // Un titan ne garde pas la porte d’un peuple voisin : le ralliement doit rester possible.
+                if(away>40 && t<700 && g.Land.Rivals.Any(q=>q.DistanceTo(new(p.X,p.Z))<112)) continue;
                 if(t<500 && (g.Kinds.Any(k=>k.Land&&k.Nest.DistanceTo(p)<away) || g.Land.Rivals.Any(q=>q.DistanceTo(new(p.X,p.Z))<50))) continue;
                 return p;
             }
