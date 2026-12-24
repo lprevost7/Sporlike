@@ -1,5 +1,9 @@
 # Sporlike — feuille de route
 
+## Prochaine étape proposée · Survie des lignées
+
+[Plan de développement 3.1 à 4.0](PLAN_SURVIE.md) · Premier prototype jouable « Le premier hiver ». Les versions ci-dessous décrivent les travaux déjà réalisés.
+
 ## Passe 3.0 · Évolution et survie · livrée
 
 Demande de départ : le jeu ressemblait trop à Spore. Il lui faut une identité propre, entre évolution, survie, fabrication et partie sans filet, avec une meute puis une tribu qui se méritent.
