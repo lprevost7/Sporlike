@@ -17,6 +17,8 @@ internal sealed class Draft
     public Color Tint=Colors.White;
     // x : type de mouvement, y : amplitude (voir creature.gdshader).
     public Vector2 Move=Vector2.Zero;
+    // Moins d’un : mailles allégées pour les modèles vus de loin.
+    public float Thrift=1; int Few(int sides,int least)=>Thrift>=1?sides:Math.Max(least,(int)(sides*Thrift));
     public int Count=>points.Count;
 
     public static Color Flat(string hex)=>new(new Color(hex),0);
@@ -35,8 +37,8 @@ internal sealed class Draft
     // Tube effilé suivant une courbe. Les extrémités sont arrondies.
     public void Tube(Vector3[] path,float[] radius,int sides=8,float kind=0,float from=0,float to=0,bool smooth=true)
     {
-        var line=new List<Vector3>(); var width=new List<float>(); var along=new List<float>();
-        int steps=smooth && path.Length>2 ? 4 : 1;
+        sides=Few(sides,3); var line=new List<Vector3>(); var width=new List<float>(); var along=new List<float>();
+        int steps=smooth && path.Length>2 && Thrift>=1 ? 4 : 1;
         for(int i=0;i<path.Length-1;i++)
             for(int j=0;j<steps;j++)
             {
@@ -79,8 +81,8 @@ internal sealed class Draft
 
     public void Ball(Vector3 center,Vector3 size,int sides=12,Basis? turn=null)
     {
-        var b=turn ?? Basis.Identity;
-        int rings=Math.Max(4,sides*2/3),start=points.Count;
+        sides=Few(sides,5); var b=turn ?? Basis.Identity;
+        int rings=Math.Max(Thrift<1?3:4,sides*2/3),start=points.Count;
         for(int i=0;i<=rings;i++)
             for(int j=0;j<=sides;j++)
             {
@@ -110,7 +112,7 @@ internal sealed class Draft
     // Masse de feuillage : une boule bosselée, plus sombre dessous, plus claire là où tombe la lumière.
     public void Puff(Vector3 center,Vector3 size,int seed,int sides=12)
     {
-        var own=Tint; int rings=sides*2/3,start=points.Count; float a0=seed*1.7f; var grid=new Vector3[rings+1,sides+1];
+        sides=Few(sides,6); var own=Tint; int rings=sides*2/3,start=points.Count; float a0=seed*1.7f; var grid=new Vector3[rings+1,sides+1];
         for(int i=0;i<=rings;i++) for(int j=0;j<=sides;j++)
         {
             float a=Mathf.Pi*i/rings,c=Mathf.Tau*(j%sides)/sides; Vector3 n=new(Mathf.Sin(a)*Mathf.Cos(c),Mathf.Cos(a),Mathf.Sin(a)*Mathf.Sin(c));

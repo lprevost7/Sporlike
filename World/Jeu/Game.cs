@@ -219,8 +219,7 @@ public partial class Game : Node3D
         foreach(var h in Heroes) { h.Pad.Mouse=Now==State.Play && Input.MouseMode==Input.MouseModeEnum.Captured; h.Pad.Read(Heroes.Count,Now==State.Play?move:Vector2.Zero,dt); }
         Pad.Click=false;
         if(Now is State.Play or State.Title) Advance(dt,Now==State.Title);
-        if(Now==State.Edit) { Edit!.Step(dt); }
-        foreach(var h in Heroes) if(!(Now==State.Edit && Edit!.Who==h)) h.Watch(dt,Now!=State.Play);
+        if(Now==State.Edit) Edit!.Step(dt); else foreach(var h in Heroes) h.Watch(dt,Now!=State.Play);
         if(Now==State.Title) Drift(dt);
         Fx.Tick(dt); Light(dt);
         for(int i=Floats.Count-1;i>=0;i--) { var f=Floats[i]; f.Life-=dt; f.P+=Vector3.Up*dt*Size*.6f; if(f.Life<=0) Floats.RemoveAt(i); else Floats[i]=f; }
@@ -242,12 +241,12 @@ public partial class Game : Node3D
     void Layout()
     {
         var area=Hud.Size; var pixels=(Vector2)GetWindow().Size;
-        int n=Now==State.Edit?1:Heroes.Count;
+        int n=Heroes.Count;
         float scale=Math.Min(1,1920/Math.Max(1,pixels.X));
         for(int i=0;i<Heroes.Count;i++)
         {
             var h=Heroes[i];
-            bool shown=!Blind && (Now!=State.Edit || Edit!.Who==h);
+            bool shown=!Blind && Now!=State.Edit;
             h.Screen.Visible=shown;
             h.View.RenderTargetUpdateMode=shown?SubViewport.UpdateMode.Always:SubViewport.UpdateMode.Disabled;
             float w=area.X/n; int k=n==1?0:i;

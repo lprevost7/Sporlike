@@ -53,6 +53,11 @@ internal sealed class Flesh
         }
         return best;
     }
+    // Place le long de la colonne : l’axe le plus proche, sans tenir compte des rayons, pour des motifs réguliers.
+    void Axis(Vector3 p,out int at,out float t)
+    {
+        float best=float.MaxValue; at=0; t=0; for(int i=0;i<line.Length-1;i++) { var b=line[i+1]-line[i]; var q=p-line[i]; float s=Math.Clamp(q.Dot(b)/(b.LengthSquared()+1e-9f),0,1),d=(q-b*s).LengthSquared(); if(d<best) { best=d; at=i; t=s; } }
+    }
     float Field(Vector3 p)
     {
         float trunk=Trunk(p,out _,out _),d=trunk;
@@ -108,7 +113,7 @@ internal sealed class Flesh
             var p=all[i].P; bool seam=p.X==0; float e=cell*.35f; Vector3 n=Vector3.Up;
             for(int k=0;k<2;k++) { n=Slope(p,e); if(seam) n=(n with { X=0 }).Normalized(); float d=Field(Half(p)); p-=n*Math.Clamp(d,-cell*.6f,cell*.6f); if(p.X<0) p.X=0; }
             n=Slope(p,cell*.45f); if(seam) n=(n with { X=0 }).Normalized();
-            float trunk=Trunk(p,out int at,out float t),u=Mathf.Lerp(along[at],along[at+1],t); var c=line[at].Lerp(line[at+1],t); var r=p-c; float cos=r.LengthSquared()<1e-9f?0:r.Normalized().Dot(up[at].Lerp(up[at+1],t).Normalized());
+            float trunk=Trunk(p,out _,out _); Axis(p,out int at,out float t); float u=Mathf.Lerp(along[at],along[at+1],t); var c=line[at].Lerp(line[at+1],t); var r=p-c; float cos=r.LengthSquared()<1e-9f?0:r.Normalized().Dot(up[at].Lerp(up[at+1],t).Normalized());
             float share=0,w=0,near=float.MaxValue; Limb? mine=null;
             foreach(var l in parts) { if((p-l.Heart).Length()-l.Reach>.1f) continue; foreach(var o in l.Hard) { float x=Reach(o,p,out float s); if(x<near) { near=x; mine=l; w=o.W0+(o.W1-o.W0)*s; } } }
             if(mine!=null) share=Math.Clamp(.5f+(trunk-near)/Math.Max(.03f,mine.K)*.9f,0,1);

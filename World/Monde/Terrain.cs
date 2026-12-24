@@ -11,7 +11,8 @@ public sealed class Prop
     public Vector3 P;
     public float Scale,Turn,Regrow;
     public int Slot,Hits;
-    internal MultiMesh Field=null!;
+    internal MultiMesh Field=null!; internal MultiMesh? Far;
+    internal void Set(Transform3D t) { Field?.SetInstanceTransform(Slot,t); Far?.SetInstanceTransform(Slot,t); }
     internal Vector3 Origin;
     public bool Gone=>Regrow>0;
 }
@@ -402,7 +403,7 @@ public partial class Terrain : Node3D
         foreach(PropKind kind in Enum.GetValues<PropKind>())
         {
             var list=Props.FindAll(p=>p.Kind==kind); if(list.Count==0) continue;
-            var shape=PropMesh(kind);
+            var shape=PropMesh(kind); bool tall=kind is PropKind.Tree or PropKind.Kapok or PropKind.Mangrove or PropKind.Palm or PropKind.Pine; var plain=tall?PropMesh(kind,.5f):null;
             var material=Material("solid");
             material.SetShaderParameter("top",1000f);
             material.SetShaderParameter("sway",kind switch { PropKind.Kelp=>.55f,PropKind.Fan=>.12f,PropKind.Grass or PropKind.Reed=>.12f,PropKind.Tree or PropKind.Palm or PropKind.Kapok or PropKind.Mangrove=>.16f,PropKind.Micro=>.4f,_=>0 });
@@ -418,6 +419,9 @@ public partial class Terrain : Node3D
                 var node=new MultiMeshInstance3D{Multimesh=field,MaterialOverride=material,Position=origin,VisibilityRangeEnd=range+tile};
                 if(kind is PropKind.Grass or PropKind.Micro or PropKind.Reed) node.CastShadow=GeometryInstance3D.ShadowCastingSetting.Off;
                 AddChild(node);
+                // Au loin, les grands arbres passent à une silhouette deux fois plus simple.
+                if(plain==null) continue; const float near=85; node.VisibilityRangeEnd=near+tile*.5f; var far=new MultiMesh{TransformFormat=MultiMesh.TransformFormatEnum.Transform3D,Mesh=plain,InstanceCount=members.Count}; for(int i=0;i<members.Count;i++) { members[i].Far=far; far.SetInstanceTransform(i,Pose(members[i],members[i].Gone?0:1)); }
+                AddChild(new MultiMeshInstance3D{Multimesh=far,MaterialOverride=material,Position=origin,VisibilityRangeBegin=near+tile*.5f,VisibilityRangeEnd=range+tile});
             }
         }
     }
@@ -429,8 +433,8 @@ public partial class Terrain : Node3D
         for(int i=a;i<=b;i++) for(int j=c;j<=d;j++)
             if(cells.TryGetValue((i,j),out var list)) foreach(var s in list) if(!s.Gone && Math.Abs(s.P.Y-p.Y)<60 && Sq(s.P.X-p.X,s.P.Z-p.Z)<radius*radius) yield return s;
     }
-    public void Fell(Prop p,float delay) { if(!p.Gone) growing.Add(p); p.Regrow=delay; p.Hits=0; p.Field?.SetInstanceTransform(p.Slot,Pose(p,0)); }
-    public void Shake(Prop p,float amount)=>p.Field.SetInstanceTransform(p.Slot,Pose(p,1)*new Transform3D(new Basis(Vector3.Forward,amount),Vector3.Zero));
+    public void Fell(Prop p,float delay) { if(!p.Gone) growing.Add(p); p.Regrow=delay; p.Hits=0; p.Set(Pose(p,0)); }
+    public void Shake(Prop p,float amount)=>p.Set(Pose(p,1)*new Transform3D(new Basis(Vector3.Forward,amount),Vector3.Zero));
     public void Tick(float dt,float growth)
     {
         for(int i=growing.Count-1;i>=0;i--)
@@ -438,7 +442,7 @@ public partial class Terrain : Node3D
             var p=growing[i];
             if(p.Regrow>1e6f) continue;
             p.Regrow-=dt*growth;
-            if(p.Regrow<8) p.Field.SetInstanceTransform(p.Slot,Pose(p,1-Math.Max(0,p.Regrow)/8));
+            if(p.Regrow<8) p.Set(Pose(p,1-Math.Max(0,p.Regrow)/8));
             if(p.Regrow<=0) { p.Regrow=0; growing.RemoveAt(i); }
         }
         int built=0;
@@ -479,9 +483,9 @@ public partial class Terrain : Node3D
         foreach(var p in Props) if(p.Kind!=PropKind.Kelp && Math.Abs(p.P.Y-center.Y)<60 && Sq(p.P.X-center.X,p.P.Z-center.Z)<radius*radius) Fell(p,float.MaxValue);
     }
 
-    static ArrayMesh PropMesh(PropKind kind)
+    static ArrayMesh PropMesh(PropKind kind,float thrift=1)
     {
-        var g=new Draft(); var r=new Random((int)kind+3);
+        var g=new Draft{Thrift=thrift}; var r=new Random((int)kind+3);
         float F(float a,float b)=>a+(b-a)*r.NextSingle();
         Vector3 V(float x,float y,float z)=>new(x,y,z);
         switch(kind)

@@ -16,7 +16,7 @@ internal sealed class Editor
     public readonly Embryo? Egg; public readonly Design Parent; Design inherited;
     public int Page;              // 0 héritage, 1 évolution, 2 corps
     public string Focus="";       // mutation regardée dans l’arbre
-    readonly Node3D stage=new();
+    readonly Node3D stage=new(); readonly SubViewport view; readonly Camera3D cam; readonly TextureRect frame,wall;
     readonly Figure figure;
     MeshInstance3D shadow=null!;
     Profile skin;
@@ -29,7 +29,6 @@ internal sealed class Editor
     public string Tip="",Naming="";
     public bool Typing;
     float Scale=>ForShip?1.15f:1;
-    Vector3 Base;
 
     static readonly (string Name,Group[] Groups)[] Tabs={
         ("Bouche",new[]{Group.Mouth}),("Sens",new[]{Group.Eye}),("Nage",new[]{Group.Fin}),("Pattes",new[]{Group.Leg}),("Bras",new[]{Group.Arm}),("Défense",new[]{Group.Guard}),("Charme",new[]{Group.Charm})};
@@ -47,12 +46,13 @@ internal sealed class Editor
     {
         G=g; Who=who; Egg=egg; bool ship=ForShip=egg==null; Page=ship?2:egg!.Water||egg.Draft?2:0; Parent=(ship?g.ShipPlan:who.Plan).Copy();
         inherited=ship?Parent.Copy():egg!.Heritage.Copy(); D=inherited.Copy(); if(!ship) { if(who.Project!=null) Adopt(true); Sprout(); inherited.Name=D.Name=who.Plan.Name; }
-        // Le modèle attend sur place, à une taille confortable pour la caméra.
-        Base=ship ? g.Home!.Pad+Vector3.Up*14 : who.P+Vector3.Up*(who.Swimming?0:Math.Max(0,1.1f-who.Fig.Stand*g.Size));
-        g.AddChild(stage); stage.Position=Base;
+        // L’atelier est un monde à part : rien ne passe devant l’œuf, et le vrai décor n’est plus dessiné.
+        view=new(){OwnWorld3D=true,TransparentBg=true,Msaa3D=Viewport.Msaa.Msaa4X,Size=who.View.Size,HandleInputLocally=false,RenderTargetUpdateMode=g.Blind?SubViewport.UpdateMode.Disabled:SubViewport.UpdateMode.Always}; g.AddChild(view); view.AddChild(stage);
+        cam=new(){Fov=48,Near=.02f,Environment=new(){BackgroundMode=Godot.Environment.BGMode.Color,BackgroundColor=new(0,0,0,0),AmbientLightSource=Godot.Environment.AmbientSource.Color,AmbientLightColor=new("a9cfe0"),AmbientLightEnergy=.62f,TonemapMode=Godot.Environment.ToneMapper.Filmic,TonemapWhite=2.2f}}; view.AddChild(cam);
+        view.AddChild(new DirectionalLight3D{RotationDegrees=new(-44,150,0),LightEnergy=1.25f,LightColor=new("fff1d8"),ShadowEnabled=true,DirectionalShadowMode=DirectionalLight3D.ShadowMode.Orthogonal,DirectionalShadowMaxDistance=14}); view.AddChild(new DirectionalLight3D{RotationDegrees=new(-18,-35,0),LightEnergy=.7f,LightColor=new("7fd8ff")});
+        var tint=ship?new Color("1b2c4e"):g.Haze(who.P,out _).Lerp(new("1c6a72"),.55f); var wash=new Gradient{Colors=new[]{tint.Darkened(.12f),tint.Darkened(.62f),new("06141c")},Offsets=new[]{0f,.55f,1f}}; wall=new(){Texture=new GradientTexture2D{Gradient=wash,Fill=GradientTexture2D.FillEnum.Radial,FillFrom=new(.5f,.52f),FillTo=new(1.02f,.95f),Width=256,Height=144},ExpandMode=TextureRect.ExpandModeEnum.IgnoreSize,MouseFilter=Control.MouseFilterEnum.Ignore}; wall.SetAnchorsPreset(Control.LayoutPreset.FullRect); g.Screens.AddChild(wall);
+        frame=new(){Texture=view.GetTexture(),ExpandMode=TextureRect.ExpandModeEnum.IgnoreSize,MouseFilter=Control.MouseFilterEnum.Ignore}; frame.SetAnchorsPreset(Control.LayoutPreset.FullRect); g.Screens.AddChild(frame);
         figure=new(stage,D){Star=!ship}; figure.Paint(); skin=new(D);
-        who.Fig.Root.Visible=false;
-        foreach(var b in g.Beasts) if(b.P.DistanceTo(who.P)<8*Unit+b.Size) b.Fig.Root.Visible=false;
         if(!ship)
         {
             var d=new Draft(); d.Tint=Draft.Flat("14384a"); d.Drum(new(0,-.05f,0),.05f,1.25f,1.2f,40); d.Tint=Draft.Glow("5ff5c4"); 
@@ -60,12 +60,8 @@ internal sealed class Editor
             var m=Terrain.Material("solid"); m.SetShaderParameter("top",1000f);
             shadow=new(){Mesh=d.Mesh(),MaterialOverride=m}; stage.AddChild(shadow);
         }
-        var lamp=new OmniLight3D{Position=new(1.6f,2.2f,-1.8f),OmniRange=9,LightEnergy=1.1f,LightColor=new("fff0dc")}; stage.AddChild(lamp);
-        stage.Scale=Vector3.One*Unit;
         Seat();
     }
-    // En phase cellulaire le corps réel est minuscule : on l’édite à une taille qui évite le plan de coupe.
-    float Unit=>ForShip?2.2f:Math.Max(.35f,Math.Min(1.4f,G.Size));
     // Corps de départ : celui que donnent les parents, ou le projet préparé d’avance.
     public bool Projected; public bool CanProject=>Egg!=null && Who.Project!=null;
     void Adopt(bool project) { Projected=project; D=(project?Who.Project!:inherited).Copy(); D.Name=Who.Plan.Name; Egg!.Trim(D); }
@@ -81,12 +77,11 @@ internal sealed class Editor
     public bool Marked(string id)=>Egg!=null&&(Egg.Chosen.Contains(id)||Egg.Gift==id);
     public void Finish(bool keep)
     {
-        stage.QueueFree(); Who.Cam.HOffset=Who.Cam.VOffset=0; Who.Cam.Fov=62;
-        Who.Fig.Root.Visible=true; foreach(var b in G.Beasts) b.Fig.Root.Visible=true;
+        view.QueueFree(); frame.QueueFree(); wall.QueueFree();
         if(!keep) D=Parent;
     }
     void Seat() { figure.Root.Position=ForShip?Vector3.Zero:Vector3.Up*figure.Stand; }
-    float pulse; bool rough;
+    float pulse,span=3.1f; bool rough;
     void Remodel() { rough=false; skin=new(D); figure.Wear(D); Seat(); }
     void Remember() { past.Add(D.Copy()); if(past.Count>60) past.RemoveAt(0); future.Clear(); }
     void Commit(Design old) { past.Add(old); if(past.Count>60) past.RemoveAt(0); future.Clear(); }
@@ -98,26 +93,23 @@ internal sealed class Editor
         // Pendant le geste, une maille légère suit la main ; la peau fine revient dès qu’on lâche.
         if(dirty) { dirty=false; if(Held!=null||bone>=0) { skin=new(D); figure.Sketch(D); Seat(); rough=true; } else Remodel(); } else if(rough && Held==null && bone<0) Remodel();
         dist=Mathf.Lerp(dist,wantDist,Math.Min(1,dt*7));
-        var cam=Who.Cam; float u=Unit;
-        var look=Base+Vector3.Up*(ForShip?0:figure.Stand*u*.9f);
-        var off=new Vector3(Mathf.Sin(yaw)*Mathf.Cos(pitch),Mathf.Sin(pitch),Mathf.Cos(yaw)*Mathf.Cos(pitch))*dist*u;
-        cam.Position=look+off; cam.Fov=48;
+        var want=(Vector2I)G.GetWindow().Size; float fit=Math.Min(1,1920f/Math.Max(1,want.X)); want=new(Math.Max(64,(int)(want.X*fit)),Math.Max(64,(int)(want.Y*fit))); if(view.Size!=want) view.Size=want; view.RenderTargetUpdateMode=G.Blind?SubViewport.UpdateMode.Disabled:SubViewport.UpdateMode.Always;
+        var look=Vector3.Up*(ForShip?0:figure.Stand*.9f);
+        // Chaque page réserve une fenêtre plus ou moins haute : la distance suit pour que le corps y tienne.
+        float reach=dist*(ForShip||Page==2?1:Page==0?1.25f:G.Hud.Size.Y/Window.Size.Y*.62f); span=time<.1f?reach:Mathf.Lerp(span,reach,Math.Min(1,dt*6)); var off=new Vector3(Mathf.Sin(yaw)*Mathf.Cos(pitch),Mathf.Sin(pitch),Mathf.Cos(yaw)*Mathf.Cos(pitch))*span;
+        cam.Position=look+off;
         cam.LookAt(look,Vector3.Up);
         // Le sujet glisse vers la fenêtre que la page lui réserve.
-        float unit=G.Hud.Size.Y/(2*Mathf.Tan(Mathf.DegToRad(24))*dist*u); var shift=(Window.GetCenter()-G.Hud.Size*.5f)/unit; float pace=time<.1f?1:Math.Min(1,dt*6); cam.HOffset=Mathf.Lerp(cam.HOffset,-shift.X,pace); cam.VOffset=Mathf.Lerp(cam.VOffset,shift.Y,pace);
-        Who.CamDist=dist*u;
-        Who.Under=!ForShip && cam.Position.Y<Terrain.Sea(cam.Position)?1:0;
-        Who.Atmosphere(1);
-        Who.Env.FogDensity*=.35f; cam.Near=.02f;
+        float unit=G.Hud.Size.Y/(2*Mathf.Tan(Mathf.DegToRad(24))*span); var shift=(Window.GetCenter()-G.Hud.Size*.5f)/unit; float pace=time<.1f?1:Math.Min(1,dt*6); cam.HOffset=Mathf.Lerp(cam.HOffset,-shift.X,pace); cam.VOffset=Mathf.Lerp(cam.VOffset,shift.Y,pace);
     }
     Rect2 Screen=>new(Vector2.Zero,G.Hud.Size);
-    Vector2 ToView(Vector2 p)=>p/G.Hud.Size*(Vector2)Who.View.Size;
-    public Vector2 FromView(Vector3 world)=>Who.Cam.UnprojectPosition(world)/(Vector2)Who.View.Size*G.Hud.Size;
+    Vector2 ToView(Vector2 p)=>p/G.Hud.Size*(Vector2)view.Size;
+    public Vector2 FromView(Vector3 world)=>cam.UnprojectPosition(world)/(Vector2)view.Size*G.Hud.Size;
     Vector3 BodyToWorld(Vector3 p)=>stage.Transform*(figure.Root.Position+p);
     bool Ray(Vector2 p,out Vector3 o,out Vector3 d)
     {
         var v=ToView(p); var inv=(stage.Transform*new Transform3D(Basis.Identity,figure.Root.Position)).AffineInverse();
-        o=inv*Who.Cam.ProjectRayOrigin(v); d=(inv.Basis*Who.Cam.ProjectRayNormal(v)).Normalized();
+        o=inv*cam.ProjectRayOrigin(v); d=(inv.Basis*cam.ProjectRayNormal(v)).Normalized();
         return true;
     }
 

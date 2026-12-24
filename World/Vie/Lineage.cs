@@ -76,6 +76,8 @@ public partial class Game
 
     // ---- Éveils : la vie rend des mutations possibles ------------------------------
     internal static float Ripeness(Hero h,Trait t)=>t.From.Length==0?0:h.Ripe.Contains(t.Id)?1:Math.Min(1,t.From.Average(d=>h.Lived[(int)d])/t.Need);
+    // « du froid », « des prédateurs », « de la course ».
+    internal static string Of(Drive d) { string s=Tree.Drives[(int)d]; return s.StartsWith("le ")?"du "+s[3..]:s.StartsWith("les ")?"des "+s[4..]:"de "+s; }
     float sprout;
     void Ripen(float dt)
     {
@@ -86,13 +88,13 @@ public partial class Game
             if(h.Stir>=1 && h.Awake<3) { h.Stir=0; h.Awake++; Sound.Play("grow",.8f,2); Notify("Un éveil de mutation",h.Awake>=3?"Réserve pleine : ta prochaine ponte peut en porter.":$"{h.Awake} en réserve. Il servira à ta prochaine ponte.","oeuf",new("c79bff"),h); }
             // Une découverte à la fois, la plus vécue d’abord.
             var t=Tree.All.Where(t=>!t.Flaw&&!h.Ripe.Contains(t.Id)&&!h.Closed.ContainsKey(t.Id)&&!h.Gene.Has(t.Id)&&h.Gene.Obstacle(t)==""&&(Ripeness(h,t)>=1||Tribal&&(t.Id=="doigts"&&Day>=3||t.Id=="cerveau"&&Day>=4))).OrderByDescending(t=>t.From.Average(d=>h.Lived[(int)d])/t.Need).FirstOrDefault();
-            if(t!=null) Sprout(h,t);
+            if(t!=null) { Sprout(h,t); sprout=9; }
         }
     }
     internal void Sprout(Hero h,Trait t,bool quiet=false)
     {
         if(!h.Ripe.Add(t.Id) || quiet) return; Sound.Play("found",1.2f,-3);
-        Notify($"Évolution possible : {t.Name}",$"Née de {string.Join(" et ",t.From.Select(d=>Tree.Drives[(int)d]))}. À inscrire dans un œuf ({h.Pad.Name(Act.Evolve)}).",t.Id,new("9ff0c8"),h);
+        Notify($"Évolution possible : {t.Name}",$"Née {string.Join(" et ",t.From.Select(Of))}. À inscrire dans un œuf ({h.Pad.Name(Act.Evolve)}).",t.Id,new("9ff0c8"),h);
         if(h.Aim==t.Id) Announce($"{t.Name} est à ta portée","La mutation que tu visais peut entrer dans le prochain œuf.",3.6f);
     }
 

@@ -222,7 +222,7 @@ internal static class Sculptor
             case "glande": Hump(.12f,.09f); break; case "prisme": Hump(.07f,.07f); break;
         }
         // L’orbite entoure l’œil : il est posé dans la tête, pas dessus.
-        void Lid(float r,float up) => L(.075f).Cone(O(0,-r*.55f,0),O(0,up-r*.3f,-r*.1f),r*1.12f*s,r*1.1f*s);
+        void Lid(float r,float up) { var hub=O(0,up,0)-at.Basis.Y.Normalized()*r*.34f*s+new Vector3(0,.05f,.42f)*r*s; L(.075f).Cone(O(0,-r*.55f,0),hub,r*1.12f*s,r*1.08f*s); }
     }
     static (Vector3 Elbow,Vector3 Wrist) Joints(string id)=>id switch { "mainhabile"=>(V(0,.23f,.11f),V(0,.4f,-.12f)),"pelle"=>(V(0,.14f,.06f),V(0,.25f,-.06f)),_=>(V(0,.2f,.09f),V(0,.33f,-.1f)) };
 

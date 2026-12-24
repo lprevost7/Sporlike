@@ -19,8 +19,8 @@ public partial class Hud
     Texture2D Shoot(string key,Mesh mesh,Material m,Vector2I size,Vector3 from,float fill,Color light)
     {
         var booth=new SubViewport{Size=size,TransparentBg=true,OwnWorld3D=true,Msaa3D=Viewport.Msaa.Msaa4X,RenderTargetUpdateMode=SubViewport.UpdateMode.Always}; var box=mesh.GetAabb();
-        booth.AddChild(new MeshInstance3D{Mesh=mesh,MaterialOverride=m}); booth.AddChild(new DirectionalLight3D{RotationDegrees=new(-46,-38,0),LightEnergy=1.35f});
-        var env=new Godot.Environment{BackgroundMode=Godot.Environment.BGMode.Color,BackgroundColor=new(0,0,0,0),AmbientLightSource=Godot.Environment.AmbientSource.Color,AmbientLightColor=light,AmbientLightEnergy=.7f};
+        booth.AddChild(new MeshInstance3D{Mesh=mesh,MaterialOverride=m}); bool alive=key[0] is '+' or '@'; booth.AddChild(new DirectionalLight3D{RotationDegrees=new(-46,-38,0),LightEnergy=alive?2.3f:1.35f});
+        var env=new Godot.Environment{BackgroundMode=Godot.Environment.BGMode.Color,BackgroundColor=new(0,0,0,0),AmbientLightSource=Godot.Environment.AmbientSource.Color,AmbientLightColor=light,AmbientLightEnergy=alive?1.25f:.7f};
         float reach=Math.Max(.2f,box.Size.Length()); var c=box.GetCenter(); var cam=new Camera3D{Projection=Camera3D.ProjectionType.Orthogonal,Size=Math.Max(box.Size.Y*1.2f,reach*fill),Environment=env,Near=.01f}; booth.AddChild(cam); AddChild(booth); cam.LookAtFromPosition(c+from.Normalized()*reach*2,c,Vector3.Up);
         booths.Add((key,booth,0)); return icons[key]=booth.GetTexture();
     }

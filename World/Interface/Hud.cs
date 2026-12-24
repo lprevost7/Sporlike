@@ -136,8 +136,8 @@ public partial class Hud : Control
         if(h.Song!=null) Duet(h,r);
         else
         {
-            if(h.Prompt!="") Pill(new(cx,bottom-72),h.Prompt,17,Ink,Gold,r.Size.X-30);
-            if(h.Hint!="") Pill(new(cx,bottom-(h.Prompt!=""?124:72)),h.Hint,17,Ice,Fade(new("0d3a48"),.9f),r.Size.X-40);
+            if(h.Menu!=null) { } else if(h.Prompt!="") Pill(new(cx,bottom-72),h.Prompt,17,Ink,Gold,r.Size.X-30);
+            if(h.Hint!=""&&h.Menu==null) Pill(new(cx,bottom-(h.Prompt!=""?124:72)),h.Hint,17,Ice,Fade(new("0d3a48"),.9f),r.Size.X-40);
         }
         if(h.Menu!=null) Strip(h,r,bottom);
         if(h.Building<0 && h.Song==null && h.Menu==null) Keys(h,r);
@@ -154,7 +154,7 @@ public partial class Hud : Control
         {
             // En survie, la colonne de droite ne rappelle que l’essentiel.
             list.Add((p.Name(Act.Panel),"Carnet")); list.Add((p.Name(Act.Item),"Utiliser")); if(h.Power!="") list.Add((p.Name(Act.Power),Hero.PowerNames[h.Power]));
-            if(G.Pack.Count>0||G.Home!=null) list.Add((p.Name(Act.Whistle),G.Pack.Count>0?"Ordres":"Siffler")); list.Add((p.Name(Act.Evolve),"Muer")); if(G.Home!=null) list.Add((p.Name(Act.Build),"Bâtir"));
+            if(G.Pack.Count>0||G.Home!=null) list.Add((p.Name(Act.Whistle),G.Pack.Count>0?"Ordres":"Siffler")); list.Add((p.Name(Act.Evolve),"Laboratoire")); if(G.Home!=null) list.Add((p.Name(Act.Build),"Bâtir"));
             float ry=r.End.Y-18-(list.Count-1)*25; if(G.Heroes.Count>1) return;
             foreach(var (key,label) in list) { bool wait=label==(h.Power==""?"-":Hero.PowerNames[h.Power])&&h.PowerRest>0; float kw=Wide(key,13,true)+12; Say(new(r.End.X-24-kw,ry),label,14,wait?Soft:Ice,2,false,true); Panel(new(r.End.X-18-kw,ry-15,kw,21),wait?Fade(Ice,.35f):Fade(Ice,.9f),6); Say(new(r.End.X-18-kw/2,ry),key,13,Ink,1,true); ry+=25; }
             return;
@@ -163,7 +163,7 @@ public partial class Hud : Control
         {
             list.Add((p.Name(Act.Attack),"Mordre")); list.Add((p.Name(Act.Dash),"Ruée"));
             if(G.Phase>=1) { list.Add((p.Name(Act.Jump),"Monter")); list.Add((p.Name(Act.Down),"Plonger")); }
-            list.Add((p.Name(Act.Evolve),"Évoluer")); if(G.Phase>=1) list.Add((p.Name(Act.Panel),"Carnet"));
+            list.Add((p.Name(Act.Evolve),"Pondre")); if(G.Phase>=1) list.Add((p.Name(Act.Panel),"Carnet"));
         }
         float x=r.Position.X+18,y=r.End.Y-20;
         foreach(var (key,label) in list)
@@ -292,7 +292,7 @@ public partial class Hud : Control
             var list=new List<(string,Action)>();
             if(Game.HasSave) list.Add(("Continuer",()=>{ if(G.Load()) G.Resume(); else wait="Sauvegarde illisible"; }));
             list.Add(("Nouvelle lignée",()=>{ players=1; G.Now=Game.State.Origin; })); list.Add(("Deux joueurs, écran partagé",()=>{ players=2; G.Now=Game.State.Origin; }));
-            list.Add(("Plein écran",G.Fullscreen)); list.Add(("Version 1.7 (laboratoire)",G.Archive)); list.Add(("Quitter",G.Quit));
+            list.Add(("Plein écran",G.Fullscreen)); list.Add(("Ancienne version 1.7",G.Archive)); list.Add(("Quitter",G.Quit));
             return list.ToArray();
         }
         return new (string,Action)[]{("Reprendre",G.Resume),("Sauvegarder",()=>wait=G.Save()?"Partie sauvegardée":"La sauvegarde a échoué"),(G.Heroes.Count>1?"Retirer le joueur 2":"Ajouter un joueur 2",()=>{ G.Partner(); G.Resume(); }),
@@ -328,7 +328,7 @@ public partial class Hud : Control
         Say(new(x+4,Size.Y*.27f+42),"Ce que tu vis devient ce que tu es.",22,Ice,0,false,true);
         if(G.Codex.Lore>0) Say(new(x+4,Size.Y*.27f+72),$"Encyclopédie : {G.Codex.Traits.Count} mutations, {G.Codex.Recipes.Count} recettes, {G.Codex.Titans.Count} titans",16,Soft,0,false,true);
         Options();
-        Say(new(Size.X-24,Size.Y-20),"Version 3.0",14,Soft,2,false,true);
+        Say(new(Size.X-24,Size.Y-20),"Version 3.2",14,Soft,2,false,true);
     }
     void Pause()
     {
@@ -337,10 +337,10 @@ public partial class Hud : Control
         Options();
         float x=Size.X/2-80,y=Size.Y/2-210; Panel(new(x,y,530,460),Fade(Ink,.8f),20);
         Say(new(x+262,y+36),"Joueur 1",15,Mint,1,true); Say(new(x+372,y+36),"Joueur 2",15,new("d48bff"),1,true); Say(new(x+472,y+36),"Manette",15,Sky,1,true);
-        string[,] rows=new string[15,4]; var acts=new[]{(Act.Attack,"Mordre, frapper, récolter"),(Act.Jump,"Sauter, nager vers le haut"),(Act.Down,"Plonger, marcher sans bruit, creuser"),(Act.Dash,"Ruée, sprint"),(Act.Use,"Agir, chanter, nourrir"),(Act.Item,"Utiliser l’objet choisi"),(Act.Focus,"Objet suivant"),(Act.Power,"Pouvoir (avec Plonger : changer)"),(Act.Panel,"Carnet : sac, arbre, meute, monde"),(Act.Whistle,"Ordres à la meute"),(Act.Evolve,"Muer (éditeur)"),(Act.Build,"Poser, bâtir")};
+        string[,] rows=new string[15,4]; var acts=new[]{(Act.Attack,"Mordre, frapper, récolter"),(Act.Jump,"Sauter, nager vers le haut"),(Act.Down,"Plonger, marcher sans bruit, creuser"),(Act.Dash,"Ruée, sprint"),(Act.Use,"Agir, chanter, nourrir"),(Act.Item,"Utiliser l’objet choisi"),(Act.Focus,"Objet suivant"),(Act.Power,"Pouvoir (avec Plonger : changer)"),(Act.Panel,"Carnet : sac, arbre, lignée, monde"),(Act.Whistle,"Ordres à la meute"),(Act.Evolve,"Laboratoire : préparer, pondre"),(Act.Build,"Poser, bâtir")};
         rows[0,0]="Se déplacer"; rows[0,1]=G.Heroes[0].Pad.MoveName; rows[0,2]="Flèches"; rows[0,3]="Stick"; var two=G.Heroes.Count>1?G.Heroes[1].Pad:new Pad(1);
         for(int i=0;i<acts.Length;i++) { rows[i+1,0]=acts[i].Item2; rows[i+1,1]=G.Heroes[0].Pad.Name(acts[i].Item1); rows[i+1,2]=two.Name(acts[i].Item1); rows[i+1,3]=Pad.JoyName(acts[i].Item1); }
-        rows[13,0]="Choisir un objet"; rows[13,1]="1 à 9"; rows[13,2]=""; rows[13,3]="▲"; rows[14,0]="Reculer, avancer la vue"; rows[14,1]="Molette"; rows[14,2]=$"{Pad.Cap(Key.N)} / {Pad.Cap(Key.M)}"; rows[14,3]="◄";
+        rows[13,0]="Barre rapide (X jette l’objet)"; rows[13,1]="1 à 9, molette"; rows[13,2]=""; rows[13,3]="▲"; rows[14,0]="Reculer, avancer la vue"; rows[14,1]="Maj + molette"; rows[14,2]=$"{Pad.Cap(Key.N)} / {Pad.Cap(Key.M)}"; rows[14,3]="◄";
         for(int i=0;i<rows.GetLength(0);i++)
         {
             float ry=y+66+i*26; Say(new(x+20,ry),rows[i,0],14,Ice);

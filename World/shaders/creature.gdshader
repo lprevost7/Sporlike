@@ -105,7 +105,7 @@ void eye(vec2 p,vec3 iris,bool slit,vec3 lid,out vec3 c,out float rough,out vec3
 	float hole=slit?length(vec2(p.x*3.1,p.y))-.40:r-.25-.05*youth; c=mix(c,vec3(.012,.012,.02),smoothstep(.04,-.02,hole));
 	glow+=vec3(.95)*smoothstep(.13,.07,length(p-vec2(.17,.2)))+vec3(.35)*smoothstep(.07,.03,length(p-vec2(-.16,-.18)));
 	float top=mix(.58-brow*.3+brow*.42*-p.x,-1.4,blink)-p.x*p.x*.12,low=mix(-.86,-1.05,blink)+p.x*p.x*.1;
-	float shut=max(smoothstep(top-.02,top+.03,p.y),smoothstep(low+.02,low-.03,p.y));
+	float shut=max(smoothstep(.98,1.08,r),max(smoothstep(top-.02,top+.03,p.y),smoothstep(low+.02,low-.03,p.y)));
 	c*=mix(.6,1.,smoothstep(0.,.34,top-p.y)); c=mix(c,lid*mix(.45,.9,smoothstep(0.,.12,max(p.y-top,low-p.y))),shut); glow*=1.-shut; rough=mix(rough,.6,shut);
 }
 
@@ -129,7 +129,7 @@ void fragment(){
 		c=mix(c,vec3(dot(c,vec3(.3,.6,.1)))*1.15+.03,old*(.35+.45*smoothstep(neck+.1,neck-.2,local.z)));
 		if(coat<.5){ float f=1.-smoothstep(.25,.9,pixel*30.); if(f>.01) NORMAL=emboss(NORMAL,VERTEX,noise(local*26.)*.0035+noise(local*9.)*.006,f); rough=.52; spec=.38; }
 		else if(coat<1.5){ float f=1.-smoothstep(.15,.6,pixel*24.); if(f>.01){ float d=cells(local*vec3(24.,24.,19.)); NORMAL=emboss(NORMAL,VERTEX,-d*.009,f); c*=mix(1.,.80+.28*smoothstep(.62,.12,d),f); } rough=.56; spec=.32; }
-		else if(coat<2.5){ float f=1.-smoothstep(.3,1.,pixel*26.),h=noise(local*vec3(46.,46.,11.)+vec3(0.,wild*3.,0.)); if(f>.01) NORMAL=emboss(NORMAL,VERTEX,h*.03,f); c*=mix(1.,.70+.6*h,max(f,.35)); rough=.88; spec=.15; light+=c*.16*pow(1.-clamp(dot(NORMAL,VIEW),0.,1.),2.5); }
+		else if(coat<2.5){ float f=1.-smoothstep(.2,.8,pixel*24.),h=noise(local*vec3(24.,20.,11.)+vec3(wild*2.,local.z*9.,0.))*.65+noise(local*vec3(52.,44.,24.)+vec3(0.,local.z*14.,0.))*.35*f; if(f>.01) NORMAL=emboss(NORMAL,VERTEX,h*.008,f); c*=.80+.40*h; rough=.88; spec=.15; light+=c*.16*pow(1.-clamp(dot(NORMAL,VIEW),0.,1.),2.5); }
 		else { float seg=abs(fract(local.z*7.)-.5); c*=mix(.62,1.05,smoothstep(.02,.12,seg)); rough=.34; spec=.5; }
 		if(worn>.4){
 			vec3 g=garb.rgb; float edge=min(abs(UV.x-.285),abs(UV.x-.685));
@@ -141,9 +141,8 @@ void fragment(){
 		}
 		float hollow=a>.78?COLOR.r:1.; c*=mix(.42,1.,hollow); AO=mix(.5,1.,hollow);
 		if(trunk>.5 && emblem.a>.01){
-			// Trois chevrons lumineux sur les flancs, toujours visibles.
-			float band=abs(fract(UV.x*9.-abs(UV.y)*.6)-.5); float zone=smoothstep(.30,.36,UV.x)*smoothstep(.72,.66,UV.x)*smoothstep(.75,.45,abs(UV.y-.05))*(1.-limb);
-			float e=smoothstep(.085,.045,band)*zone; c=mix(c,emblem.rgb,e); light+=emblem.rgb*e*(.55+.25*sin(TIME*2.2-UV.x*9.));
+			// Trois ocelles lumineux sur chaque flanc, de plus en plus petits : le signe de la lignée.
+			float along=UV.x*9.-3.,spot=floor(along); if(spot>=0. && spot<=2. && abs(UV.y)<.9){ float size=.34-.06*spot,d=length(vec2(fract(along)-.5,(UV.y-.22)*1.25))/size; float e=smoothstep(1.,.80,d)*(1.-smoothstep(.1,.35,limb)); float core=smoothstep(.62,.45,d); c=mix(c,mix(mark.rgb*.5,emblem.rgb,core),e); light+=emblem.rgb*e*core*(.5+.25*sin(TIME*2.2-spot*1.3)); }
 		}
 		// Froid : givre sur le dos et les extrémités. Chaud : peau rougie, gouttes de sueur.
 		float rime=smoothstep(.75,.25,noise(local*14.)+.55*(1.-clamp(flat_n.y*.5+.5,0.,1.))-.35*foot)*frost; c=mix(c,c*vec3(.62,.80,1.08),frost*.55); c=mix(c,vec3(.82,.92,1.),rime*.9); rough=mix(rough,.7,rime);

@@ -63,7 +63,7 @@ public partial class Hud
     void Toasts(Hero h,Rect2 r,bool split)
     {
         if(h.Craft!=null) return; float w=split?Math.Min(260,r.Size.X-20):290,y=split?r.Position.Y+76:G.Home!=null?244:108; foreach(var n in G.Notes) { if(n.For!=null && n.For!=h || n.For==null && h.Index!=0) continue; float a=Math.Min(1,Math.Min((n.Full-n.Time)*3.5f,n.Time*1.8f)),slide=(1-Math.Min(1,(n.Full-n.Time)*3.5f))*40; var lines=Wrap(n.Text,13,w-66); float tall=40+Math.Min(3,lines.Count)*17,x=r.End.X-w-16+slide;
-            Panel(new(x,y,w,tall),Fade(new("0c2a36"),.92f*a),15,Fade(n.Tint,a*.7f),1); DrawCircle(new(x+28,y+tall/2),19,Fade(n.Tint,.16f*a),true,-1,true); var tex=emblems.ContainsKey(n.Icon)?Emblem(n.Icon):Icon(n.Icon); DrawTextureRect(tex,new(x+10,y+tall/2-18,36,36),false,new(1,1,1,a)); Say(new(x+56,y+23),Cut(n.Title,14,w-64),14,Fade(n.Tint,a),0,true); for(int i=0;i<Math.Min(3,lines.Count);i++) Say(new(x+56,y+41+i*17),lines[i],13,Fade(Ice,a*.9f)); y+=tall+8; }
+            Panel(new(x,y,w,tall),Fade(new("0c2a36"),.92f*a),15,Fade(n.Tint,a*.7f),1); DrawCircle(new(x+28,y+tall/2),19,Fade(n.Tint,.16f*a),true,-1,true); var tex=emblems.ContainsKey(n.Icon)?Emblem(n.Icon):Icon(n.Icon); DrawTextureRect(tex,new(x+10,y+tall/2-18,36,36),false,new(1,1,1,a)); Say(new(x+56,y+23),Cut(n.Title,Wide(n.Title,14,true)>w-64?12:14,w-64),Wide(n.Title,14,true)>w-64?12:14,Fade(n.Tint,a),0,true); for(int i=0;i<Math.Min(3,lines.Count);i++) Say(new(x+56,y+41+i*17),lines[i],13,Fade(Ice,a*.9f)); y+=tall+8; }
     }
     float Hotbar(Hero h,Rect2 r)
     {
@@ -84,7 +84,7 @@ public partial class Hud
     {
         if(G.Phase==2 && !G.Tribal)
         {
-            var steps=G.LineSteps(); float w=460; bool split=G.Heroes.Count>1; float x0=Size.X/2-w/2; Panel(new(x0,8,w,34),Fade(Ink,.62f),17); float cw=w/3; for(int i=0;i<3;i++) { var (text,done)=steps[i]; bool now=!done&&(i==0||steps[i-1].Done||i==G.LineStage); var p=new Vector2(x0+i*cw+18,25); DrawCircle(p,7,done?Mint:now?Fade(Gold,.35f):Fade(Ice,.14f),true,-1,true); if(now) DrawArc(p,7,0,Mathf.Tau,20,Gold,2,true); if(done) Say(p+new Vector2(0,4),"✓",11,Ink,1,true); Say(new(p.X+13,30),text,13,done?Mint:now?Ice:Soft,0,now); } return;
+            var steps=G.LineSteps(); float w=20+steps.Sum(q=>Wide(q.Text,13,true)+38),x0=Size.X/2-w/2,sx=x0+4; Panel(new(x0,8,w,34),Fade(Ink,.62f),17); for(int i=0;i<3;i++) { var (text,done)=steps[i]; bool now=!done&&(i==0||steps[i-1].Done||i==G.LineStage); var p=new Vector2(sx+16,25); sx+=Wide(text,13,true)+38; DrawCircle(p,7,done?Mint:now?Fade(Gold,.35f):Fade(Ice,.14f),true,-1,true); if(now) DrawArc(p,7,0,Mathf.Tau,20,Gold,2,true); if(done) Say(p+new Vector2(0,4),"✓",11,Ink,1,true); Say(new(p.X+13,30),text,13,done?Mint:now?Ice:Soft,0,now); } return;
         }
         int n=Game.Stages.Length; float wide=Math.Min(G.Phase>=2?300:430,Size.X*.36f),x=Size.X/2-wide/2,y=26; Panel(new(x-26,8,wide+52,54),Fade(Ink,.62f),27); float At(float t)=>x+wide*t/(n-1);
         DrawLine(new(x,y),new(x+wide,y),Fade(Ice,.2f),4,true); float at=G.Phase+(G.Phase<5?Mathf.Clamp(Progress(),0,1)*.96f:0); DrawLine(new(x,y),new(At(at),y),Mint,4,true);
