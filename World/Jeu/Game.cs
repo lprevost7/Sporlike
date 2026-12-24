@@ -42,7 +42,7 @@ public partial class Game : Node3D
     internal Random R=new(1);
     internal float F(float a,float b)=>a+(b-a)*R.NextSingle();
     internal IEnumerable<Folk> AllFolk=>Towns.SelectMany(t=>t.People);
-    internal List<Folk> Raiders=new();
+    internal List<Folk> Raiders=new(); internal Roads Roads=null!; internal bool Loading;
 
     // Progression
     internal int Phase,Dna=30,Children;
@@ -109,7 +109,7 @@ public partial class Game : Node3D
         Space.Gate?.QueueFree(); Space.Gate=null; Space.Won=false; Space.Restore();
         foreach(var d in Drops) d.Node.QueueFree(); foreach(var x in Sites) x.Node.QueueFree(); foreach(var e in Eggs) e.Node.QueueFree(); foreach(var b in Bolts) b.Node.QueueFree(); foreach(var a in Alarms) a.Node.QueueFree();
         Drops.Clear(); Sites.Clear(); Eggs.Clear(); Bolts.Clear(); Alarms.Clear(); Tips.Clear(); Seen.Clear(); Recipes.Clear(); Affine.Clear(); Affine.Add(1); Array.Clear(Explored); Visited.Clear(); OpenChest=null; Weather=""; weatherTime=80; Event=""; nextEvent=230; brood=0; Clutch=3; GeneId=1; Raised=Wintered=Passed=Tribal=false; Notes.Clear(); Chronicle.Clear(); labs.Clear(); lastSeason=-1; signal=0; ghost?.QueueFree(); ghost=null; ghostOwner=null; ghostId="";
-        Figure.Forget(); Heroes.Clear(); Beasts.Clear(); Shards.Clear(); Towns.Clear(); Food.Clear(); Raiders.Clear(); Home=null; Floats.Clear(); Kinds.Clear(); Known.Clear();
+        Figure.Forget(); Heroes.Clear(); Beasts.Clear(); Shards.Clear(); Towns.Clear(); Roads=new(this); Food.Clear(); Raiders.Clear(); Home=null; Floats.Clear(); Kinds.Clear(); Known.Clear();
     }
     internal void Fresh(int players,int seed=0)
     {
@@ -301,7 +301,7 @@ public partial class Game : Node3D
             bool gone=!b.Alive || b.Friend==null && (b.Kind.Land ? far>(b.Kind.Titan?170:150) || Heroes.All(h=>Terrain.Below(h.P)!=Terrain.Below(b.P)) : far>Math.Max(Size,.1f)*(b.Backdrop?60:33)+b.Size*2);
             if(gone) { b.Fig.Free(); Beasts.RemoveAt(i); }
         }
-        foreach(var t in Towns) t.Step(dt);
+        Roads.Step(dt); foreach(var t in Towns) t.Step(dt);
         Space.Step(dt);
         Census(dt); if(Phase<2) Meals(dt); else { Show(green,Food); Show(red,Food); } Snowfall();
         if(demo) return;
@@ -500,9 +500,13 @@ public partial class Game : Node3D
     internal bool HasGoods(Hero h)=>h.Bag.Slots.Any(s=>s!=null&&Worth(s.Id).Good>=0);
     void Deposit(Hero h)
     {
-        var sum=new int[Town.Goods];
-        for(int i=0;i<h.Bag.Slots.Count;i++) if(h.Bag.Slots[i] is {} s && Worth(s.Id) is var (g,w) && g>=0) { sum[g]+=w*s.N; h.Bag.Slots[i]=null; }
-        for(int i=0;i<Town.Goods;i++) if(sum[i]>0) { Home!.Stock[i]+=sum[i]; Float(Home.P+Vector3.Up*(3+i*.7f),$"+{sum[i]} {Town.GoodNames[i]}",Town.GoodColors[i]); }
+        var sum=new int[Town.Goods]; bool full=false;
+        for(int i=0;i<h.Bag.Slots.Count;i++) if(h.Bag.Slots[i] is {} s && Worth(s.Id) is var (g,w) && g>=0)
+        {
+            int n=Math.Min(s.N,(Home!.Cap(g)-Home.Stock[g]+w-1)/w); if(n<s.N) full=true; if(n<=0) continue; sum[g]+=w*n; Home.Stock[g]+=w*n; s.N-=n; if(s.N<=0) h.Bag.Slots[i]=null;
+        }
+        for(int i=0;i<Town.Goods;i++) if(sum[i]>0) Float(h.P+Vector3.Up*(2+i*.7f),$"+{sum[i]} {Town.GoodNames[i]}",Town.GoodColors[i]);
+        if(full) { h.Say("Les réserves débordent, tu gardes le reste. Bâtis un entrepôt : +60 places.",4); if(sum.Sum()==0) { Sound.Play("bad"); return; } }
         Sound.Play("found",1.4f,-6);
     }
 
@@ -542,6 +546,8 @@ public partial class Game : Node3D
                 if(pad.Hit(Act.Use)) { if(!ShipDrawn) OpenShip(h); else Launch(h); }
                 return;
             }
+            // L’entrepôt rend les mêmes services que le foyer, plus près des chantiers.
+            if(HasGoods(h) && home.Houses.Any(x=>x.Kind==Town.Depot&&x.Ready&&x.P.DistanceTo(h.P)<Town.Plans[Town.Depot].Radius+1.6f)) { h.Prompt=$"{use}  Déposer à l’entrepôt"; if(pad.Hit(Act.Use)) Deposit(h); return; }
             if(h.P.DistanceTo(home.P)<home.Radius+3.6f)
             {
                 // Le grenier nourrit aussi le chef : quelques bouchées par seconde, prises sur le stock commun.
@@ -645,13 +651,13 @@ public partial class Game : Node3D
     MeshInstance3D? plan; ShaderMaterial? planSkin; int planKind=-1; Hero? planner; float planTurn;
     void Build(Hero h,float dt)
     {
-        var pad=h.Pad; int last=Town.Plans.Length-2;
+        var pad=h.Pad; var menu=Town.Menu; int last=menu.Length-1,at0=Array.IndexOf(menu,h.Building);
         if(planner!=null && planner!=h) return;
         if(pad.Hit(Act.Build)) { h.Building=h.Building<0?0:-1; if(h.Building<0) EndPlan(); else planner=h; pad.Swallow(); Sound.Play("click"); return; }
         if(h.Building<0) return;
-        if(pad.Hit(Act.Focus)) h.Building=(h.Building+1)%(last+1);
-        if(pad.Hit(Act.Whistle)) h.Building=(h.Building+last)%(last+1);
-        if(!Lab && h.Index==0) for(int i=0;i<=last;i++) if(Pad.Phys(Key.Key1+i)) h.Building=i;
+        if(pad.Hit(Act.Focus)) h.Building=menu[(at0+1)%(last+1)];
+        if(pad.Hit(Act.Whistle)) h.Building=menu[(at0+last)%(last+1)];
+        if(!Lab && h.Index==0) for(int i=0;i<=last;i++) if(Pad.Phys(Key.Key1+i)) h.Building=menu[i];
         if(pad.Held(Act.Use)) planTurn+=dt*2;
         var at=h.P+h.Front*(Size*1.4f+Town.Plans[h.Building].Radius); at.Y=Land.Ground(at);
         if(plan==null) { planSkin=Terrain.Material("solid"); planSkin.SetShaderParameter("ghost",1f); planSkin.SetShaderParameter("top",1000f); plan=new(){MaterialOverride=planSkin}; AddChild(plan); }

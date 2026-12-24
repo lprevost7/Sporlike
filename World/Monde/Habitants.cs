@@ -41,7 +41,7 @@ internal sealed class Folk : ITarget
         if(!Alive) { G.Fx.Burst(P,new("ffe0b0"),14,Size*.1f,Size*2.5f); if(by!=null) { G.Legacy[0]+=1.5f; G.Gain(by,3,P); } }
     }
     public void Raid(Vector3 target) { Now=Task.Raid; goal=target; Drop(); }
-    public void Trade(Vector3 target,int good) { Drop(); Now=Task.Trade; goal=target; Good=good; Load=4; Carry(); }
+    public void Trade(Vector3 target,int good) { Drop(); Now=Task.Trade; goal=target; Good=good; Load=G.Roads.Trading(Home)?7:4; Carry(); }
     void Drop() { Load=0; Good=-1; pack.Visible=false; Wield(""); prop=null; house=null; helping=false; }
     public void Order(Hero? h) { Drop(); Lead=h; Now=h==null?Task.Idle:Task.Follow; time=0; }
     public void Hire(Job job) { Job=job; Why=""; if(Load>0 && Now==Task.Back) return; Drop(); Lead=null; Now=Task.Idle; time=0; }
@@ -63,6 +63,7 @@ internal sealed class Folk : ITarget
                 if(Home.People.Count>=6 && G.Time>Home.Wander && !Home.People.Any(f=>f.Now==Task.Scout)) { Home.Wander=G.Time+90; Depart(); return; }
                 Good=Home.Wanted(this); break;
         }
+        if(Good is >=0 and <=3 && Home.Full(Good)) { Why="réserves pleines, il manque un entrepôt"; Now=Task.Idle; time=G.F(3,6); goal=Around(Home.P,G.F(4,9)); int other=Enumerable.Range(0,3).Where(i=>!Home.Full(i)).OrderBy(i=>Home.Stock[i]).FirstOrDefault(-1); if(other>=0 && Seek(other)) { Good=other; Why=""; Now=Task.Go; } else Good=-1; return; }
         // Potager, cercle et forge se travaillent sur place. Le reste se prend dans la nature.
         var place=Home.Houses.Where(x=>x.Ready && (x.Kind,Good) is (1,0) or (4,4) or (5,3)).OrderBy(_=>G.R.Next()).FirstOrDefault(); if(Good==0 && place!=null && G.R.Next(5)<2) place=null; if(Good==3 && place!=null && Home.Stock[2]<2) place=null;
         if(place!=null) { house=place; goal=Around(place.P,2.6f); Now=Task.Go; return; }
@@ -70,18 +71,23 @@ internal sealed class Folk : ITarget
         if(Good==0 && Home.Houses.Any(x=>x.Ready&&x.Kind==1)) { house=Home.Houses.First(x=>x.Ready&&x.Kind==1); goal=Around(house.P,2.6f); Now=Task.Go; return; }
         Why=Good switch { 4=>"attend un cercle des récits",3=>Home.Level<2?"attend l’âge du village":"cherche un filon ou une forge",0=>"ne trouve plus rien à cueillir",1=>"ne connaît plus d’arbre debout",_=>"ne connaît aucun rocher" }; Good=-1; Now=Task.Idle; time=G.F(3,6); goal=Around(Home.P,G.F(4,9));
         // Faute d’ouvrage dans son métier, il aide ailleurs plutôt que de rester planté là.
-        if(Job is not (Job.Libre or Job.Eclaireur) && Seek(Home.Stock[0]<Home.Stock[1]?0:1)) { Good=Town.Gives(prop!.Kind); Now=Task.Go; }
+        int spare=Home.Stock[0]<Home.Stock[1]?0:1; if(Job is not (Job.Libre or Job.Eclaireur) && !Home.Full(spare) && Seek(spare)) { Good=Town.Gives(prop!.Kind); Now=Task.Go; }
     }
     void Erect(House site) { Now=Task.Build; house=site; goal=Around(site.P,2.4f); Wield("hache"); }
     // Seules les terres déjà découvertes se récoltent : l’éclaireur élargit le territoire de tous.
     bool Seek(int good)
     {
-        var from=Depot(good); prop=G.Land.Near(from,190).Where(p=>Town.Gives(p.Kind)==good && !Terrain.Below(p.P) && (p.P.DistanceTo(from)<60||Known(p.P)) && Terrain.Sea(p.P)-p.P.Y<.5f && !Home.People.Any(f=>f!=this&&f.prop==p)).OrderBy(p=>p.P.DistanceSquaredTo(from)*(1+.5f*G.R.NextSingle())).FirstOrDefault(); if(prop==null) return false;
-        goal=prop.P; Wield(good switch { 1=>"hache",2 or 3=>"pioche",_=>"" }); return true;
+        // On cherche autour de chaque dépôt : un entrepôt avancé ouvre une nouvelle zone de récolte.
+        float best=float.MaxValue; prop=null; foreach(var from in Depots(good)) foreach(var p in G.Land.Near(from,from==Home.P?150:90))
+        {
+            if(Town.Gives(p.Kind)!=good || Terrain.Below(p.P)) continue; float d=p.P.DistanceSquaredTo(from); if(d>=best || d>3600&&!Known(p.P) || Terrain.Sea(p.P)-p.P.Y>.5f) continue; d*=1+.5f*G.R.NextSingle(); if(d<best && !Home.People.Any(f=>f!=this&&f.prop==p)) { best=d; prop=p; }
+        }
+        if(prop==null) return false; goal=prop.P; Wield(good switch { 1=>"hache",2 or 3=>"pioche",_=>"" }); return true;
     }
     bool Known(Vector3 p) { int c=Game.MapCell(p); return c>=0 && G.Explored[c]; }
-    // Scierie, carrière et forge raccourcissent le trajet et valorisent la charge.
-    Vector3 Depot(int good) { int kind=good switch { 1=>2,2=>3,3=>5,_=>-1 }; var h=kind<0?null:Home.Houses.Where(x=>x.Kind==kind&&x.Ready).OrderBy(x=>x.P.DistanceSquaredTo(P)).FirstOrDefault(); return h?.P??Home.P; }
+    // Foyer, atelier du métier ou entrepôt : on rapporte au plus proche.
+    IEnumerable<Vector3> Depots(int good) { yield return Home.P; int kind=good switch { 1=>2,2=>3,3=>5,_=>-1 }; foreach(var h in Home.Houses) if(h.Ready && (h.Kind==kind||h.Kind==Town.Depot)) yield return h.P; }
+    Vector3 Depot(int good)=>Depots(good).OrderBy(q=>q.DistanceSquaredTo(P)).First();
     Vector3 Around(Vector3 p,float d) { float a=G.F(0,Mathf.Tau); return p+new Vector3(Mathf.Cos(a),0,Mathf.Sin(a))*d; }
 
     // ---- Éclaireur ------------------------------------------------------------------------
@@ -103,13 +109,20 @@ internal sealed class Folk : ITarget
         Now=Task.Idle; time=G.F(8,16); goal=Around(Home.P,G.F(4,8)); Wield(""); legs=0;
     }
 
+    // Les longs trajets passent par les routes et contournent l’eau et les falaises.
+    List<Vector3>? way; Vector3 wayTo; int mile; float lost;
+    Vector3 Trail(Vector3 to)
+    {
+        if(way==null || wayTo.DistanceSquaredTo(to)>16 || G.Time>lost) { if(!G.Roads.Spare) return to; way=G.Roads.Find(P,to,false)??new(); wayTo=to; mile=0; lost=G.Time+45; }
+        while(mile<way.Count && new Vector2(way[mile].X-P.X,way[mile].Z-P.Z).LengthSquared()<5) mile++; return mile<way.Count?way[mile]:to;
+    }
     public void Step(float dt)
     {
         bite-=dt; time-=dt; stroke-=dt; if(Hp<1) Hp=Math.Min(1,Hp+dt*(Home.Techs.Contains("medecine")?.03f:.008f)); float pace=0;
         bool Walk(Vector3 to,float close,float quick=1)
         {
-            var d=to-P; d.Y=0; if(d.Length()<close) return true;
-            Heading=Mathf.LerpAngle(Heading,Mathf.Atan2(-d.X,-d.Z),Math.Min(1,dt*7)); float speed=(3.1f+Home.Level*.35f)*quick*(Home.Starving?.6f:1)*(Load>0?.88f:1); P+=d.Normalized()*speed*dt; pace=speed/Size; return false;
+            var d=to-P; d.Y=0; if(d.Length()<close) return true; if(d.Length()>14) { d=Trail(to)-P; d.Y=0; }
+            Heading=Mathf.LerpAngle(Heading,Mathf.Atan2(-d.X,-d.Z),Math.Min(1,dt*7)); float speed=(3.1f+Home.Level*.35f)*quick*(Home.Starving?.6f:1)*(Load>0?.88f:1)*(1+G.Roads.On(P)); P+=d.Normalized()*speed*dt; pace=speed/Size; return false;
         }
         if(Home.Mine && Now!=Task.Raid)
         {
@@ -127,7 +140,7 @@ internal sealed class Folk : ITarget
                 if(Walk(goal,prop!=null?1.1f+Size*.35f:.6f)) { Now=Task.Work; time=house!=null?3.2f:0; stroke=.3f; } break;
             case Task.Work: if(prop!=null) Fell(); else Bench(dt); break;
             case Task.Back:
-                if(Walk(goal,Home.Radius*.4f+1.4f)) { Home.Stock[Good]+=Load; if(G.Nearest(P).P.DistanceTo(P)<45) G.Float(P+Vector3.Up*2,$"+{Load} {Town.GoodNames[Good]}",Town.GoodColors[Good]); Drop(); time=.3f; Now=Task.Idle; goal=P; } break;
+                if(Walk(goal,goal==Home.P?Home.Radius*.4f+1.4f:2.6f)) { int put=Home.Store(Good,Load); if(G.Nearest(P).P.DistanceTo(P)<45) G.Float(P+Vector3.Up*2,put>0?$"+{put} {Town.GoodNames[Good]}":"Plus de place",put>0?Town.GoodColors[Good]:new("ff9a7a")); Drop(); time=.3f; Now=Task.Idle; goal=P; } break;
             case Task.Build:
                 if(house==null || house.Ready || !Home.Houses.Contains(house)) { Choose(); break; }
                 if(Walk(goal,.6f)) { Home.Raise(house,dt*(Job==Job.Batisseur?.12f:.07f)); Heading=Mathf.Atan2(-(house.P.X-P.X),-(house.P.Z-P.Z)); if(stroke<=0) { stroke=.7f; Knock("chop",1.5f,new("e8c892"),house.P+Vector3.Up); } } break;
@@ -148,7 +161,7 @@ internal sealed class Folk : ITarget
                 break;
             }
             case Task.Trade:
-                if(Walk(goal,4)) { if(Load>0) { G.Home!.Stock[Good]+=Load; G.Float(P+Vector3.Up*3,$"+{Load} {Town.GoodNames[Good]}",Town.GoodColors[Good]); Drop(); Now=Task.Trade; goal=Home.P; } else { Now=Task.Idle; time=1; } } break;
+                if(Walk(goal,4)) { if(Load>0) { Load=G.Home!.Store(Good,Load); G.Float(P+Vector3.Up*3,$"+{Load} {Town.GoodNames[Good]}",Town.GoodColors[Good]); Drop(); Now=Task.Trade; goal=Home.P; } else { Now=Task.Idle; time=1; } } break;
         }
         pose:
         foreach(var t in G.Towns) t.Block(ref P,Size*.5f);
@@ -161,13 +174,13 @@ internal sealed class Folk : ITarget
     {
         if(prop!.Gone) { Choose(); return; } Heading=Mathf.Atan2(-(prop.P.X-P.X),-(prop.P.Z-P.Z)); if(stroke>0) return; stroke=.72f; bool soft=Good==0; if(soft) Fig.Nibble=1;
         G.Land.Shake(prop,G.F(-.05f,.05f)); Knock("chop",soft?1.8f:Good==1?1.1f:1.7f,Good==1?new("d9b483"):Good==0?new("7fb858"):new("9b958d"),prop.P+Vector3.Up*(soft?.5f:1)); prop.Hits+=1+Home.Level/2+(Home.Techs.Contains("outillage")?1:0); if(prop.Hits<(soft?2:Harvests.Of(prop.Kind)!.Hits+3)) return;
-        bool depot=Good is >=1 and <=3 && Depot(Good)!=Home.P; int load=(Good switch { 0=>3,1=>prop.Kind is PropKind.Kapok or PropKind.Pine?5:4,2=>4,_=>2 })+Home.Bonus(Good)+Home.Level/2+(depot?1:0)-(Good==0&&G.Season==3?2:0); G.Land.Fell(prop,Harvests.Of(prop.Kind)!.Regrow*(depot?.7f:1)); prop=null;
+        bool depot=Good is >=1 and <=3 && Depot(Good)!=Home.P; int load=(Good switch { 0=>3,1=>prop.Kind is PropKind.Kapok or PropKind.Pine?5:4,2=>4,_=>2 })+Home.Bonus(Good)+Home.Level/2+(depot?1:0)+(Home.Houses.Any(h=>h.Kind==Town.Depot&&h.Ready&&h.P==Depot(Good))?1:0)-(Good==0&&G.Season==3?2:0); G.Land.Fell(prop,Harvests.Of(prop.Kind)!.Regrow*(depot?.7f:1)); prop=null;
         if(helping) { Give(load); return; } Load=Math.Max(1,load); Carry(); Wield(""); goal=Depot(Good); Now=Task.Back;
     }
     void Bench(float dt)
     {
         if(house==null) { Choose(); return; } Heading=Mathf.Atan2(-(house.P.X-P.X),-(house.P.Z-P.Z)); if(stroke<=0) { stroke=.8f; if(Good==0) { Fig.Nibble=1; Knock("chop",2,new("7fb858"),P+Vector3.Up*.3f); } else if(Good==3) Knock("chop",.8f,new("ffb36b"),house.P+Vector3.Up*1.4f); else Fig.Look=new(G.F(-.5f,.5f),G.F(-.1f,.4f)); }
-        if(time>0) return; if(Good==3) { if(Home.Stock[2]<2) { Choose(); return; } Home.Stock[2]-=2; } Load=3+Home.Level/2+Home.Bonus(Good)-(Good==0&&G.Season==3?1:0); Carry(); goal=Home.P; Now=Task.Back;
+        if(time>0) return; if(Good==3) { if(Home.Stock[2]<2) { Choose(); return; } Home.Stock[2]-=2; } Load=3+Home.Level/2+Home.Bonus(Good)-(Good==0&&G.Season==3?1:0); Carry(); goal=Depot(Good); Now=Task.Back;
     }
     // Ceux qui t’accompagnent se battent avec toi, et t’imitent quand tu récoltes.
     void Escort(Func<Vector3,float,float,bool> walk)
