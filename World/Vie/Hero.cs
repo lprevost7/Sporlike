@@ -235,7 +235,6 @@ internal sealed partial class Hero : ITarget
     }
     float fallen;
     public float Aloft=>P.Y-G.Land.Ground(P)-Fig.Stand*Size;
-    public bool Dashing=>dash>0;
     void Land(float drop)
     {
         Fig.Squash=Math.Min(1.2f,.3f+drop*.12f);

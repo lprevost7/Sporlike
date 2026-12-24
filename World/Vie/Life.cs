@@ -269,10 +269,10 @@ public partial class Game
     }
 
     // Pluie, neige, cendres et sable partagent le même essaim que les poussières de l’eau.
-    void Snowfall()
+    void Motes()
     {
         var h=Heroes[0]; var c=h.Cam.Position; bool under=h.Under>.5f||h.Swimming&&Phase<2,below=Terrain.Below(c); var b=Land.Where(h.P);
-        if(under || Phase<2) { Snow(); return; }
+        if(under || Phase<2) { Silt(); return; }
         string kind=below?"spores":Weather=="blizzard"||b==Biome.Snow?"neige":Weather is "pluie" or "orage"?"pluie":Event=="eruption"||b==Biome.Volcano?"cendre":Weather=="sable"&&b==Biome.Desert?"sable":b is Biome.Swamp or Biome.Jungle&&Daylight<.4f?"lucioles":"";
         float box=kind is "pluie" or "sable"?17:24;
         for(int i=0;i<dust.Length;i++)

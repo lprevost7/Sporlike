@@ -303,7 +303,7 @@ public partial class Game : Node3D
         }
         Roads.Step(dt); foreach(var t in Towns) t.Step(dt);
         Space.Step(dt);
-        Census(dt); if(Phase<2) Meals(dt); else { Show(green,Food); Show(red,Food); } Snowfall();
+        Census(dt); if(Phase<2) Meals(dt); else { Show(green,Food); Show(red,Food); } Motes();
         if(demo) return;
         if(Phase>=2) { Litter(dt); Hold(dt); Incubate(dt); Orphan(); }
         Ripen(dt); for(int i=Notes.Count-1;i>=0;i--) if((Notes[i].Time-=dt)<=0) Notes.RemoveAt(i);
@@ -413,7 +413,7 @@ public partial class Game : Node3D
         field.VisibleInstanceCount=n;
     }
     // Poussières en suspension, recyclées autour de la première caméra.
-    void Snow()
+    void Silt()
     {
         var c=Heroes[0].P; float box=Size*24+2;
         bool on=Heroes[0].Craft==null;
@@ -743,7 +743,6 @@ public partial class Game : Node3D
             case 4:
             {
                 var t=Home!; bool ready=t.Missing()=="";
-                int huts=t.Houses.Count(x=>x.Kind==0);
                 if(Raiders.Count>0) { Goal=$"Défends le foyer. {h.Pad.Name(Act.Whistle)} rassemble les habitants."; Mark=Raiders[0].P+Vector3.Up*2; }
                 else if(t.Houses.Count==0) Goal=t.Stock[1]<8?$"Coupe du bois et verse-le au foyer ({h.Pad.Name(Act.Use)}).":$"{h.Pad.Name(Act.Build)} : choisis une hutte et pose-la près du foyer.";
                 else if(ready) { Goal=t.Level==5?"":"Tout est prêt. Va au foyer pour le faire grandir."; Mark=t.P+Vector3.Up*4; }
