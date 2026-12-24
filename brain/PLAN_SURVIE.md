@@ -21,7 +21,9 @@ Sur l’île actuelle, une famille vit au bord de la forêt. Les troupeaux s’�
 
 **Validation** — Sur la même île, réussir une fois en migrant et une fois en restant près du feu avec des réserves. Vérifier qu’une troisième partie peut toujours rejoindre la tribu.
 
-@@HIVER@@
+**Réalisé** — Essai `hiver --long` sur les îles 20, 21 et 22 : 3 hivers passés sur 3 en restant, 3 sur 3 en partant. Les troupeaux marchent vraiment d’un territoire à l’autre et des proies attendent à l’arrivée. Lors d’un essai précédent, des prédateurs de la jungle ont tué les deux petits : partir garde un risque.
+
+Parties entières au pilote automatique, six îles : 7, 11 et 12 vont jusqu’à la fin de l’odyssée. 13 et 20 s’arrêtent sur une mort par prédateur, 33 faute de silex trouvé par le pilote. Aucune personne n’a encore joué cette version.
 
 ### 3.2 · Faire de la succession un choix
 

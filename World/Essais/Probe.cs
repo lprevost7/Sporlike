@@ -133,7 +133,7 @@ public partial class Probe : Node
         }
         if(On("saisons")) { await Land(Biome.Forest); G.Card=default; while(G.Season!=2) G.Pass(); await Wait(500); G.Card=default; await Shot("automne"); while(G.Season!=3) G.Pass(); await Wait(700); G.Card=default; await Shot("hiver"); while(G.Season!=0) G.Pass(); await Wait(300); }
         if(On("nuit")) { await Land(Biome.Forest); G.Skip(.62f); Me.light=new(){Id="torche"}; await Wait(40); await Shot("nuit"); Me.light=null; }
-        if(On("cite")) { await Camp(3); await Wait(260); await Shot("cite"); G.OpenPanel(Me,4); await Wait(3); await Shot("carnet4"); G.ClosePanel(); }
+        if(On("cite")) { await Camp(3); await Wait(260); await Shot("cite"); System.IO.File.WriteAllText($"{folder}/lignee3-cite.json",System.Text.Json.JsonSerializer.Serialize(G.Capture())); G.OpenPanel(Me,4); await Wait(3); await Shot("carnet4"); G.ClosePanel(); }
         if(On("vol")) { if(G.Home==null) await Camp(5); else G.Home.SetLevel(5); G.Launch(Me); await Wait(110); await Shot("decollage"); }
         if(On("duo")) { G.Begin(2); Jump(); foreach(var h in G.Heroes) { h.Wear(Design.Wild(new(4+h.Index*5),true,h.Index==0?0:1,false)); h.P=G.Land.On(h.Index*3,-108)+Vector3.Up*2; h.Snap(); h.Pad.BotMove=new(0,-.3f); h.Give("bois",4,1,true); } await Wait(120); await Shot("duo"); G.Now=Game.State.Pause; await Shot("pause"); G.Now=Game.State.Play; }
         if(On("fin")) { G.Now=Game.State.Play; Me.Gene.Acquire("carapace"); G.Beasts.RemoveAll(b=>{ if(b.Own) b.Fig.Free(); return b.Own; }); G.Eggs.Clear(); if(G.Heroes.Count>1) G.Partner(); if(G.Phase<2) Jump(); G.Perish(Me,"Mort de froid"); await Wait(3); await Shot("fin"); }
