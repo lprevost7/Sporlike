@@ -111,7 +111,7 @@ internal sealed class Town : ITarget
             if(i==2 && Can(3)) goal+=20;
             float need=Math.Max(0,goal-Stock[i])/(float)Math.Max(10,goal);
             if(i==0 && Stock[0]<10) need+=2;
-            float value=need/(1+People.Count(f=>f.Good==i)*1.3f)+.4f/(20+Stock[i]);
+            float value=(need+.4f/(20+Stock[i]))/(1+People.Count(f=>f.Good==i)*1.3f);
             if(value>top) { top=value; best=i; }
         }
         return best;

@@ -1,8 +1,15 @@
 # Sporlike — feuille de route
 
-## Prochaine étape proposée · Survie des lignées
+## Prochaine étape · Partie test, puis 3.3
 
-[Plan de développement 3.1 à 4.0](PLAN_SURVIE.md) · Premier prototype jouable « Le premier hiver ». Les versions ci-dessous décrivent les travaux déjà réalisés.
+Avant d’ajouter des systèmes, faire jouer le premier hiver à quelqu’un sans lui expliquer la stratégie. Les questions à relever sont dans le [plan de survie](PLAN_SURVIE.md). La 3.3 (faune évolutive) dépend de la réponse.
+
+## Passe 3.2 · Le premier hiver, la relève · réalisée
+
+Demande de départ : suivre le plan de survie, avec une interface plus lisible, un laboratoire et un sac plus maniables, un arbre d’évolution visuel, des mutations qui passent par la descendance, des modèles plus organiques et un code nettoyé.
+
+- Principe retenu : un corps ne change jamais de son vivant. L’œuf porte tous les choix, donc la reproduction devient indispensable.
+- Retour de Mathieu en cours de route : les habitants ne servaient à rien. Ils ont maintenant des métiers, abattent les ressources de l’île et l’explorent.
 
 ## Passe 3.0 · Évolution et survie · livrée
 

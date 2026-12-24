@@ -266,6 +266,8 @@ public partial class Probe : Node
         {
             await Care(); bold=ids.Contains("ambre"); await Space1(ids);
             Prop? Seek(bool dare)=>G.Land.Near(Bot.P,220).Where(p=>!p.Gone&&!Terrain.Below(p.P)&&Harvests.Of(p.Kind) is {} y&&y.Drops.Any(d=>ids.Contains(d.Id)&&d.Chance>.12f)&&(y.Pick==0||Bot.Best(true).Tier>=y.Pick)&&(y.Axe==0||Bot.Best(false).Tier>=y.Axe)&&Terrain.Sea(p.P)-p.P.Y<.4f&&(dare?G.Land.Where(p.P) is not (Biome.Volcano or Biome.Snow):Mild(p.P))).OrderBy(p=>p.P.DistanceTo(Bot.P)-15*Harvests.Of(p.Kind)!.Drops.Where(d=>ids.Contains(d.Id)).Max(d=>d.Chance)).FirstOrDefault(); var p=Seek(false)??(Bot.Hp>.7f?Seek(true):null);
+            // L’ambre vient de la jungle : si aucun kapok n’est à portée, on va jusqu’à elle.
+            if(p==null && bold && G.Land.Sites.Find(x=>x.Kind==Biome.Jungle).P is var far && Flat(G.Land.On(far.X,far.Y))>60 && await Reach(G.Land.On(far.X,far.Y),40,150)) continue;
             if(p==null) { var all=G.Land.Near(Bot.P,220).Where(p=>Harvests.Of(p.Kind) is {} y&&y.Drops.Any(d=>ids.Contains(d.Id))).ToList(); GD.Print($"      rien pour {string.Join("/",ids)} à portée de {Bot.P} : {all.Count} connus, {all.Count(p=>p.Gone)} épuisés, {all.Count(p=>!Mild(p.P))} rudes, {string.Join(" ",all.GroupBy(p=>p.Kind).Select(g=>g.Key+""+g.Count()))} air {G.Ambient(Bot.P,Bot)} supporte {Bot.ColdLimit} {Bot.HeatLimit}"); return false; }
             if(!await Reach(p.P,1.5f+Bot.Size*.4f,30)) { p.Hits=0; Go(Bot.P+new Vector3(G.F(-20,20),0,G.F(-20,20))); await Wait(50); continue; }
             for(int i=0;i<14 && !p.Gone && !Over;i++) { Go(p.P); await Wait(2); Bot.Pad.BotMove=Vector2.Zero; Bot.Pad.Bot.Add(Act.Attack); await Wait(2); Bot.Pad.Bot.Remove(Act.Attack); await Wait(24); if(G.Threat(Bot)!=null) await Care(); }
@@ -294,7 +296,7 @@ public partial class Probe : Node
     {
         if(Coffer is not {} c || !Bot.Bag.Slots.Any(s=>s!=null&&what(s.Id))) return; await Reach(c.P,2.2f,150); { var wood=c.Store!.Slots.Select((q,i)=>(q,i)).Where(x=>x.q?.Id is "bois" or "charbon").Skip(2).ToList(); foreach(var (_,i) in wood) c.Store.Slots[i]=null; if(c.Store.Count("bois")>=12) for(int k=0;k<Bot.Bag.Slots.Count;k++) if(Bot.Bag.Slots[k]?.Id=="bois") Bot.Bag.Slots[k]=null; }
         for(int k=0;k<Bot.Bag.Slots.Count;k++) if(Bot.Bag.Slots[k] is {} q&&what(q.Id)) { int left=c.Store!.Put(q); if(left==0) Bot.Bag.Slots[k]=null; else q.N=left; }
-        if(c.Store!.Slots.All(s=>s!=null)) { int j=c.Store.Slots.FindIndex(s=>!keep.Contains(s!.Id)&&Goods.Get(s.Id).Kind==ItemKind.Raw); if(j<0) { var food=c.Store.Slots.Select((q,i)=>(q,i)).Where(x=>x.q!=null&&Goods.Get(x.q.Id).Edible).ToList(); j=food.Count>3?food[^1].i:c.Store.Slots.Select((q,i)=>(q,i)).Where(x=>x.q?.Id=="bois").Skip(2).Select(x=>x.i).DefaultIfEmpty(-1).First(); } if(j>=0) c.Store.Slots[j]=null; }
+        if(c.Store!.Slots.All(s=>s!=null)) { int j=c.Store.Slots.FindIndex(s=>!keep.Contains(s!.Id)&&Goods.Get(s.Id).Kind==ItemKind.Raw); for(int extra=0;extra<4;extra++) { var spare=c.Store.Slots.Select((q,i)=>(q,i)).Where(x=>x.q!=null&&Goods.Get(x.q.Id).Edible&&!keep.Contains(x.q.Id)).ToList(); if(spare.Count<=3) break; c.Store.Slots[spare[^1].i]=null; j=-2; } if(j==-1) { var food=c.Store.Slots.Select((q,i)=>(q,i)).Where(x=>x.q!=null&&Goods.Get(x.q.Id).Edible).ToList(); j=food.Count>3?food[^1].i:c.Store.Slots.Select((q,i)=>(q,i)).Where(x=>x.q?.Id=="bois").Skip(2).Select(x=>x.i).DefaultIfEmpty(-1).First(); } if(j>=0) c.Store.Slots[j]=null; }
     }
     async Task<bool> Haul(string id)
     {

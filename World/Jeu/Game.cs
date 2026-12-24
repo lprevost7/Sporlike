@@ -319,6 +319,8 @@ public partial class Game : Node3D
     void Census(float dt)
     {
         census-=dt; if(census>0) return; census=.25f;
+        // Hors de vue, un retardataire rejoint son troupeau au lieu d’occuper sa place au loin.
+        for(int i=Beasts.Count-1;i>=0;i--) if(Beasts[i] is {Friend:null,Backdrop:false,Kind.Herd:true} stray && stray.P.DistanceTo(stray.Kind.Den)>50 && Heroes.All(h=>h.P.DistanceTo(stray.P)>78)) { stray.Fig.Free(); Beasts.RemoveAt(i); break; }
         foreach(var h in Heroes)
         {
             if(h.Craft!=null) continue;
@@ -531,7 +533,7 @@ public partial class Game : Node3D
         }
         tunnel=0;
         // Au pied du foyer, verser et grandir passent avant le coffre ou le nid voisins.
-        bool council=Home is {} hq && h.P.DistanceTo(hq.P)<hq.Radius+2.8f && (HasGoods(h)||hq.Level<5&&hq.Missing()=="");
+        bool council=Home is {} hq && (h.P.DistanceTo(hq.P)<hq.Radius+2.8f && (HasGoods(h)||hq.Level<5&&hq.Missing()=="") || hq.Rocket!=null && h.P.DistanceTo(hq.Pad)<6.5f);
         if(Phase>=2 && !council && Hearthside(h)) return;
 
         if(Home is {} home)
