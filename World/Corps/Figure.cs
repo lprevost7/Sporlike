@@ -164,6 +164,20 @@ internal static class Models
     static readonly Dictionary<string,ArrayMesh> cache=new();
     static Vector3 V(float x,float y,float z)=>new(x,y,z);
     // Un meuble rangé dans le sac est son modèle réel, en miniature.
+    // Symboles sans objet correspondant, pour l’arbre d’évolution.
+    static ArrayMesh Sign(string id)
+    {
+        var g=new Draft();
+        switch(id)
+        {
+            case "*poumons": g.Tint=Draft.Flat("ff9fae"); foreach(int k in new[]{-1,1}) { g.Ball(V(k*.15f,.2f,0),V(.12f,.22f,.1f),14); g.Ball(V(k*.18f,.1f,0),V(.13f,.13f,.11f),12); } g.Tint=Draft.Flat("e8d3d6"); g.Tube(new[]{V(0,.62f,0),V(0,.4f,0),V(.1f,.3f,0)},new[]{.045f,.045f,.03f},9); g.Tube(new[]{V(0,.4f,0),V(-.1f,.3f,0)},new[]{.045f,.03f},9); break;
+            case "*cerveau": g.Tint=Draft.Flat("f2a3b8"); for(int i=0;i<11;i++) { float a=i*2.4f,r=.06f*Mathf.Sqrt(i); g.Ball(V(Mathf.Cos(a)*r*1.2f,.26f+.09f*Mathf.Sin(i*1.7f)-r*.3f,Mathf.Sin(a)*r),V(.115f,.1f,.1f),11); } g.Tint=Draft.Flat("d9859c"); g.Tube(new[]{V(0,.16f,.08f),V(0,-.02f,.12f)},new[]{.07f,.045f},9); break;
+            case "*eclair": g.Tint=Draft.Glow("8be9ff"); g.Sheet(new[]{V(.1f,.7f,0),V(-.12f,.32f,0),V(.02f,.32f,0),V(-.08f,-.06f,0)},new[]{V(.22f,.7f,0),V(.03f,.42f,0),V(.2f,.42f,0),V(-.07f,-.06f,0)},0,0,1); break;
+            case "*geant": g.Tint=Draft.Flat("d6a06a"); g.Ball(V(0,.16f,0),V(.24f,.16f,.3f),16); g.Tube(new[]{V(0,.2f,.1f),V(0,.62f,.12f)},new[]{.17f,.14f},12); g.Tint=Draft.Flat("40353f"); for(int i=-1;i<=1;i++) g.Ball(V(i*.13f,.09f,-.27f),V(.055f,.05f,.075f),9); break;
+            default: g.Tint=Draft.Flat("f4f0e6"); g.Tube(new[]{V(0,.02f,0),V(0,.2f,0),V(0,.42f,0)},new[]{.1f,.17f,.1f},12); for(int i=0;i<4;i++) { var p=new Vector3[13]; var w=new float[13]; for(int k=0;k<13;k++) { float a=Mathf.Tau*k/12; float r=.13f+.045f*Mathf.Sin((i+.5f)/4*Mathf.Pi); p[k]=V(Mathf.Cos(a)*r,.08f+.08f*i,Mathf.Sin(a)*r); w[k]=.02f; } g.Tube(p,w,6); } break;
+        }
+        return g.Mesh();
+    }
     static ArrayMesh Small(ArrayMesh big,float size)
     {
         var box=big.GetAabb(); float k=size/Math.Max(box.Size.X,Math.Max(box.Size.Y,box.Size.Z)); var foot=new Vector3(box.GetCenter().X,box.Position.Y,box.GetCenter().Z); var mesh=new ArrayMesh();
@@ -173,7 +187,7 @@ internal static class Models
     public static ArrayMesh Of(string id)
     {
         if(cache.TryGetValue(id,out var m)) return m;
-        var g=new Draft(); var item=Goods.Get(id); if(item.Kind==ItemKind.Build && id!="totem") return cache[id]=Small(Game.Furniture(id),.42f); var c=Draft.Flat(item.Color); g.Tint=c;
+        if(id[0]=='*') return cache[id]=Sign(id); var g=new Draft(); var item=Goods.Get(id); if(item.Kind==ItemKind.Build && id!="totem") return cache[id]=Small(Game.Furniture(id),.42f); var c=Draft.Flat(item.Color); g.Tint=c;
         void Berries(string leaf) { for(int i=0;i<5;i++) { float a=i*1.26f; g.Ball(V(Mathf.Cos(a)*.13f,.12f+.05f*(i%2),Mathf.Sin(a)*.13f),V(.11f,.11f,.11f),8); } g.Ball(V(0,.24f,0),V(.11f,.11f,.11f),8); g.Tint=Draft.Flat(leaf); g.Sheet(new[]{V(0,.3f,0),V(.1f,.38f,.05f),V(.24f,.4f,0)},new[]{V(0,.31f,.02f),V(.08f,.4f,-.08f),V(.25f,.4f,0)},0,0,1); }
         void Cap(string stem) { g.Tint=Draft.Flat(stem); g.Tube(new[]{V(0,0,0),V(0,.26f,0)},new[]{.09f,.07f},8); g.Tint=id=="lumichampi"?Draft.Glow(item.Color):c; g.Ball(V(0,.29f,0),V(.24f,.15f,.24f),12); if(id=="amanite") { g.Tint=Draft.Flat("ffffff"); for(int i=0;i<5;i++) { float a=i*1.26f; g.Ball(V(Mathf.Cos(a)*.13f,.4f,Mathf.Sin(a)*.13f),V(.035f,.025f,.035f),5); } } }
         void Lumps(int n,float s,bool glow=false) { for(int i=0;i<n;i++) { float a=i*2.1f; g.Tint=glow&&i%2==0?Draft.Glow(item.Color):i%2==0?c:new Color(c.Darkened(.25f),0); g.Rock(V(Mathf.Cos(a)*.13f*(i>0?1:0),.12f+.08f*(i%2),Mathf.Sin(a)*.13f*(i>0?1:0)),V(s,s*.85f,s),i+id.Length*3); } }

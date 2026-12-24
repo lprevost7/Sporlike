@@ -23,6 +23,8 @@ public sealed record Trait(string Id,string Name,Branch Branch,string Plus,strin
     public string[] Needs=Array.Empty<string>(),Bars=Array.Empty<string>(),Parts=Array.Empty<string>();
     public bool Recessive,Hidden; public string Power="";
     public bool Flaw=>Branch==Branch.Defaut;
+    // Combien il faut vivre une situation avant que la mutation devienne possible.
+    public float Need=>Hidden?20:Recessive?14:Needs.Length>0?11:8;
 }
 public sealed record Synergy(string A,string B,string Name,string Text,Mods M);
 
@@ -117,6 +119,25 @@ public static class Tree
     static readonly Dictionary<string,Trait> byId=All.ToDictionary(t=>t.Id);
     public static Trait Get(string id)=>byId[id];
     public static bool Is(string id)=>byId.ContainsKey(id);
+    // Toute adaptation a son équivalent sans elle : aucune lignée n’est condamnée faute du bon gène.
+    static readonly Dictionary<string,string> without=new(){
+        ["sangchaud"]="un feu et des repas chauds",["sangfroid"]="des réserves au coffre",["fourrure"]="un manteau, un feu, ou suivre les troupeaux",["graisse"]="un coffre plein avant l’hiver",["sudation"]="une tunique, l’eau, voyager la nuit",["ignifuge"]="une cuirasse d’obsidienne",["feu"]="un feu de camp et une torche",["braise"]="un fourneau",
+        ["foie"]="des antidotes",["venin"]="une lance venimeuse",["mycophage"]="trier les champignons",["spores"]="des pièges",["peautoxique"]="une palissade",
+        ["broyeur"]="une pioche de pierre",["lithophage"]="cuisiner davantage",["carapace"]="une armure d’os",["epineux"]="des pièges autour du camp",["cristallin"]="une cuirasse",
+        ["nocturne"]="une torche",["echo"]="une lampe et une carte",["camouflage"]="marcher lentement, cape de feuilles",["lumiere"]="une torche",["flair"]="des éclaireurs dans la meute",
+        ["branchies"]="remonter respirer",["poumons"]="s’arrêter pour souffler",["hydro"]="longer la rive",["electro"]="chasser à plusieurs",
+        ["coureur"]="se cacher plutôt que fuir",["bondisseur"]="contourner",["grimpeur"]="chercher un col",["fouisseur"]="une pioche et une grotte",["planeur"]="descendre sans sauter",["vol"]="marcher, longtemps",["geant"]="une meute nombreuse",["nain"]="une lance",
+        ["doigts"]="la pince, pour les outils simples",["dexterite"]="échanger, ou se passer du métal",["cerveau"]="tâtonner pour trouver les recettes",["transmission"]="pratiquer de nouveau à chaque vie",["chant"]="offrir à manger",["alpha"]="nourrir souvent sa meute",["solitaire"]="s’entourer",
+        ["regen"]="onguents et sommeil",["immunite"]="antidotes et masque",["hibernation"]="un abri",["fertile"]="pondre plus souvent",["carnassier"]="cuire la viande",["ruminant"]="varier les repas",["photosynthese"]="un potager",["soie"]="couper des roseaux" };
+    public static string Without(string id)=>without.GetValueOrDefault(id,"");
+    // Ce que le choix d’une mutation ferme pour toute la lignée : ses contraires, puis ce qui dépendait d’eux.
+    public static HashSet<string> Shuts(string id)
+    {
+        var gone=All.Where(t=>t.Id!=id && (Get(id).Bars.Contains(t.Id)||t.Bars.Contains(id))).Select(t=>t.Id).ToHashSet();
+        for(bool more=true;more;) { more=false; foreach(var t in All) if(!gone.Contains(t.Id) && t.Needs.Any(gone.Contains)) { gone.Add(t.Id); more=true; } }
+        return gone;
+    }
+    public static IEnumerable<Trait> Opens(string id)=>All.Where(t=>t.Needs.Contains(id));
     // Pièce de l’éditeur → mutation qui la donne.
     public static readonly Dictionary<string,string> PartSource=All.SelectMany(t=>t.Parts.Select(p=>(p,t.Id))).ToDictionary(x=>x.p,x=>x.Id);
 }
@@ -189,19 +210,32 @@ public sealed class Genes
     }
     public static bool Kin(Genes a,Genes b)=>a.Id==b.Id || a.Parents.Contains(b.Id) || b.Parents.Contains(a.Id) || a.Parents.Any(p=>p!=0 && b.Parents.Contains(p));
 
+    // Durée d’une vie avant que la vigueur ne décline, en secondes.
+    public float Span(Mods m)=>2700*(1+Locus(5)*.25f)*(1+m.Life*.3f);
+    // Le mode de vie d’un parent peut favoriser un caractère chez le petit, sans jamais le garantir. Le pelage sert de premier essai.
+    static float Lean(string id,float[] lived)=>id=="fourrure"?Math.Min(.35f,Tree.Get(id).From.Average(d=>lived[(int)d])*.02f):0;
+
+    // L’adresse acquise reste à celui qui a pratiqué. Seule la Transmission en lègue une part.
+    void Teach(Genes a,Genes? b) { if(!(a.Has("transmission")||b?.Has("transmission")==true)) return; foreach(var id in Copies.Keys) { float m=Math.Max(a.Mastery.GetValueOrDefault(id),b?.Mastery.GetValueOrDefault(id)??0)*.6f; if(m>0) Mastery[id]=m; } }
+    void Settle(Random r)
+    {
+        for(int i=0;i<14;i++) Body[i]=Math.Clamp(Body[i],-1.6f,1.6f);
+        // Deux gènes incompatibles ne s’expriment pas ensemble : l’un des deux disparaît.
+        foreach(var x in Expressed.ToArray()) foreach(var y in Tree.Get(x).Bars) if(Has(x)&&Has(y)) Copies.Remove(r.Next(2)==0?x:y);
+        foreach(var x in Expressed.ToArray()) if(Tree.Get(x).Needs.Any(n=>!Copies.ContainsKey(n))) Copies.Remove(x);
+    }
+    // Ponte à deux : chaque parent donne une copie sur deux.
     public static Genes Cross(Genes a,Genes b,Random r,int id,float[] lived)
     {
         var child=new Genes{Id=id,Parents=new[]{a.Id,b.Id},Generation=Math.Max(a.Generation,b.Generation)+1};
         foreach(var t in Tree.All)
         {
-            int Gamete(Genes g) { int m=g.Copies.GetValueOrDefault(t.Id); return m==3?1:m==0?0:r.Next(2); }
-            int mask=Gamete(a)|Gamete(b)<<1;
+            int Gamete(Genes g,float lean) { int m=g.Copies.GetValueOrDefault(t.Id); return m==3?1:m==0?0:r.NextSingle()<.5f+lean?1:0; }
+            int mask=Gamete(a,Lean(t.Id,lived))|Gamete(b,0)<<1;
             if(mask!=0) child.Copies[t.Id]=mask;
         }
-        bool learn=a.Has("transmission")||b.Has("transmission");
-        foreach(var id2 in child.Copies.Keys) { float m=Math.Max(a.Mastery.GetValueOrDefault(id2),b.Mastery.GetValueOrDefault(id2))*(learn?.8f:.35f); if(m>0) child.Mastery[id2]=m; }
+        child.Teach(a,b);
         for(int i=0;i<7;i++) { child.Body[2*i]=a.Body[2*i+r.Next(2)]+(r.NextSingle()-.5f)*.3f; child.Body[2*i+1]=b.Body[2*i+r.Next(2)]+(r.NextSingle()-.5f)*.3f; }
-        for(int i=0;i<14;i++) child.Body[i]=Math.Clamp(child.Body[i],-1.6f,1.6f);
         // Mutation spontanée, orientée par le vécu du parent.
         if(r.NextSingle()<.3f)
         {
@@ -212,11 +246,15 @@ public sealed class Genes
         // La consanguinité réveille les défauts récessifs.
         bool kin=Kin(a,b);
         if(r.NextSingle()<(kin?.5f:.07f)) { var f=Tree.All.Where(t=>t.Flaw).ToArray(); child.Copies[f[r.Next(f.Length)].Id]=kin?3:1; }
-        // Deux gènes incompatibles ne s’expriment pas ensemble : le plus faible devient silencieux.
-        foreach(var x in child.Expressed.ToArray()) foreach(var y in Tree.Get(x).Bars) if(child.Has(x)&&child.Has(y)) child.Copies.Remove(r.Next(2)==0?x:y);
-        foreach(var x in child.Expressed.ToArray()) if(Tree.Get(x).Needs.Any(n=>!child.Copies.ContainsKey(n))) child.Copies[x]=0;
-        foreach(var x in child.Copies.Where(k=>k.Value==0).Select(k=>k.Key).ToArray()) child.Copies.Remove(x);
-        return child;
+        child.Settle(r); return child;
+    }
+    // Ponte solitaire : le petit est une copie, défauts compris, et aucun sang neuf ne vient les masquer.
+    public static Genes Alone(Genes a,Random r,int id,bool safe=false)
+    {
+        var child=a.Clone(); child.Id=id; child.Parents=new[]{a.Id,0}; child.Generation=a.Generation+1; child.Mastery.Clear(); child.Teach(a,null);
+        for(int i=0;i<14;i++) child.Body[i]+=(r.NextSingle()-.5f)*.35f;
+        if(!safe) foreach(var f in Tree.All.Where(t=>t.Flaw)) { int m=child.Copies.GetValueOrDefault(f.Id); if(m is 1 or 2 && r.Next(3)==0) child.Copies[f.Id]=3; else if(m==0 && r.NextSingle()<.035f) child.Copies[f.Id]=1; }
+        child.Settle(r); return child;
     }
     public static T? Weighted<T>(IReadOnlyList<T> list,Func<T,float> weight,Random r) where T:class
     {
@@ -226,19 +264,5 @@ public sealed class Genes
         return list[^1];
     }
 
-    // Trois directions possibles. Les expériences pèsent lourd, une surprise reste possible.
-    public List<Trait> Fork(float[] lived,Random r,ICollection<string> refused)
-    {
-        var pool=Tree.All.Where(t=>!t.Flaw && !Has(t.Id) && Obstacle(t)=="" && !refused.Contains(t.Id)).ToList();
-        var result=new List<Trait>();
-        while(result.Count<3 && pool.Count>0)
-        {
-            var pick=Weighted(pool,t=>{ float v=t.From.Sum(d=>lived[(int)d])/Math.Max(1,t.From.Length); return (t.Hidden?.05f:.3f)+v*v*.02f+v*.25f+(Carries(t.Id)?3:0); },r)!;
-            result.Add(pick); pool.Remove(pick);
-            // Évite trois cartes de la même branche.
-            if(result.Count(x=>x.Branch==pick.Branch)>=2) pool.RemoveAll(x=>x.Branch==pick.Branch);
-        }
-        return result;
-    }
     public bool Valid()=>Copies!=null && Mastery!=null && Body is {Length:14} && Parents is {Length:2} && Copies.Keys.All(Tree.Is) && Mastery.Keys.All(Tree.Is) && Copies.Values.All(v=>v is >=0 and <=3) && Body.All(float.IsFinite);
 }

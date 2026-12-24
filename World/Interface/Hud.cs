@@ -65,38 +65,18 @@ public partial class Hud : Control
 
     public override void _Draw()
     {
-        if(G.Now==Game.State.Edit) { DrawEditor(G.Edit!); return; }
-        zones.Clear();
+        zones.Clear(); if(G.Now==Game.State.Edit) { DrawLab(G.Edit!); return; }
         if(G.Now==Game.State.Title) { Title(); return; }
         if(G.Now==Game.State.Origin) { DrawOrigin(); return; }
         if(G.Now==Game.State.Over) { DrawOver(); return; }
         if(G.Now==Game.State.Panel) { DrawPanel(); return; }
-        if(G.Now==Game.State.Fork) { DrawFork(); return; }
-        foreach(var h in G.Heroes) Play(h,G.Region(h));
+        foreach(var h in G.Heroes) { Weather(h,G.Region(h)); Play(h,G.Region(h)); }
         if(G.Heroes.Count>1) DrawRect(new(Size.X/2-1.5f,0,3,Size.Y),Ink);
         Ribbon();
         if(G.Now==Game.State.Play) PhaseCard();
         if(G.Now==Game.State.Pause) Pause();
     }
 
-    // Frise continue des échelles, commune aux deux joueurs.
-    void Ribbon()
-    {
-        int n=Game.Stages.Length; float w=Math.Min(G.Phase>=2?300:430,Size.X*.36f),x=Size.X/2-w/2,y=26;
-        Panel(new(x-26,8,w+52,54),Fade(Ink,.62f),27);
-        float At(float t)=>x+w*t/(n-1);
-        DrawLine(new(x,y),new(x+w,y),Fade(Ice,.2f),4,true);
-        float now=G.Phase+(G.Phase<5?Mathf.Clamp(Progress(),0,1)*.96f:0);
-        DrawLine(new(x,y),new(At(now),y),Mint,4,true);
-        for(int i=0;i<n;i++)
-        {
-            bool done=i<=G.Phase;
-            DrawCircle(new(At(i),y),i==G.Phase?8:5.5f,done?Mint:new Color("35525c"),true,-1,true);
-            if(i==G.Phase) DrawCircle(new(At(i),y),3.4f,Ink,true,-1,true);
-        }
-        var s=Game.Stages[G.Phase];
-        Say(new(Size.X/2,53),G.Phase>=2?$"{s.Name}   ·   jour {G.Day}, {Game.SeasonNames[G.Season].ToLowerInvariant()}":$"{s.Name}   ·   échelle {s.Scale}",14,Ice,1,true);
-    }
     float Progress()
     {
         if(G.Phase<3) return G.Growth;
@@ -137,8 +117,8 @@ public partial class Hud : Control
 
         if(h.Craft==null && G.Phase>=2) World3(h,r,Project,Ahead);
         // État du joueur
-        float x=r.Position.X+18,y=split&&r.Position.X<1?74:split?74:18;
-        if(G.Phase>=2 && h.Craft==null) Body(h,x,y); else {
+        float x=r.Position.X+16,y=split?74:14;
+        if(G.Phase>=2 && h.Craft==null) Condition(h,x,y,split); else {
         Panel(new(x,y,214,86),Fade(Ink,.62f),16);
         DrawCircle(new(x+24,y+25),9,new Color(h.Plan.Skin),true,-1,true); DrawCircle(new(x+24,y+25),4,new Color(h.Plan.Mark),true,-1,true);
         Say(new(x+42,y+31),h.Plan.Name,17,Ice,0,true);
@@ -159,10 +139,10 @@ public partial class Hud : Control
             if(h.Prompt!="") Pill(new(cx,bottom-72),h.Prompt,17,Ink,Gold,r.Size.X-30);
             if(h.Hint!="") Pill(new(cx,bottom-(h.Prompt!=""?124:72)),h.Hint,17,Ice,Fade(new("0d3a48"),.9f),r.Size.X-40);
         }
-        if(h.Menu!=null) OrderStrip(h,r,bottom);
+        if(h.Menu!=null) Strip(h,r,bottom);
         if(h.Building<0 && h.Song==null && h.Menu==null) Keys(h,r);
         if(G.Home!=null && h.Craft==null && (h.Index==0 || !split)) Stocks(h,r,split);
-        if(!split && h.Craft==null && G.Phase>=2) Dial(h,r);
+        if(!split && h.Craft==null && G.Phase>=2) Dial(h,r); Toasts(h,r,split);
         // Vignette d’alerte
         if(h.LastHurt<.5f) for(int i=0;i<5;i++) DrawRect(new Rect2(r.Position+Vector2.One*i*5,r.Size-Vector2.One*i*10),Fade(Coral,(.5f-h.LastHurt)*.5f*(1-i*.18f)),false,6);
     }
@@ -366,72 +346,5 @@ public partial class Hud : Control
             float ry=y+66+i*26; Say(new(x+20,ry),rows[i,0],14,Ice);
             for(int k=1;k<4;k++) Say(new(x+(k==1?262:k==2?372:472),ry),rows[i,k],14,Soft,1);
         }
-    }
-
-    // ---- Éditeur ---------------------------------------------------------
-    void DrawEditor(Editor e)
-    {
-        var mouse=e.Pointer;
-        // Palette
-        Panel(e.Side,Fade(Ink,.84f),18);
-        var pages=e.ForShip?new[]{"Coque","Vol","Outils"}:new[]{"Bouche","Sens","Nage","Pattes","Bras","Défense","Charme"};
-        for(int i=0;i<pages.Length;i++) { var r=e.TabBox(i); bool on=e.Tab==i; Panel(r,on?Mint:r.HasPoint(mouse)?new("1c4a57"):new("12333f"),9); Say(r.GetCenter()+new Vector2(0,5),pages[i],14,on?Ink:Ice,1,on); }
-        var list=e.Shown;
-        for(int i=0;i<list.Count;i++)
-        {
-            var p=list[i]; var r=e.Slot(i); if(r.Position.Y>e.Side.End.Y-100 || r.Position.Y<e.Grid.Position.Y-30) continue;
-            bool known=G.Known.Contains(p.Id),pay=p.Cost<=e.Left,hot=r.HasPoint(mouse)&&e.Grid.HasPoint(mouse)&&e.Held==null;
-            Panel(r,hot?new("1d5260"):new("0f2f3b"),12,hot?Mint:null);
-            if(e.Icon(p.Id) is {} icon) DrawTextureRect(icon,new(r.Position.X+8,r.Position.Y+2,115,76),false,known?pay?Colors.White:new(1,1,1,.5f):new(.62f,.66f,.72f,.62f));
-            Say(new(r.GetCenter().X,r.Position.Y+91),p.Name,13,known?Ice:Soft,1,true);
-            if(known) Say(new(r.GetCenter().X,r.Position.Y+108),$"{p.Cost} ADN",12,pay?Mint:Coral,1,true);
-            else { bool gene=Tree.PartSource.ContainsKey(p.Id); Say(new(r.GetCenter().X,r.Position.Y+108),gene?"par mutation":"à trouver",12,gene?new Color("c79bff"):Gold,1,true); }
-            if(!known) { DrawCircle(r.Position+new Vector2(r.Size.X-15,15),9,Fade(Ink,.85f),true,-1,true); DrawRect(new(r.Position+new Vector2(r.Size.X-19,13),new(8,6)),Soft); DrawArc(r.Position+new Vector2(r.Size.X-15,13),3,Mathf.Pi,Mathf.Tau,10,Soft,1.6f,true); }
-        }
-        if(e.Held!=null && !e.Floating && e.Side.HasPoint(mouse)) { }
-        // Fiche
-        Panel(e.Right,Fade(Ink,.84f),18);
-        var o=e.Right.Position; var s=e.D.Totals;
-        Say(o+new Vector2(16,32),$"{e.Left} ADN",26,e.Left>=0?Mint:Coral,0,true); Say(o+new Vector2(254,30),"disponibles",14,Soft,2);
-        (string,float,float)[] rows=e.ForShip?new[]{("Poussée",s.Thrust,8f),("Maniabilité",s.Turn,8),("Tir",s.Attack,8),("Terraformation",s.Beam,8),("Énergie",s.Tank,8),("Blindage",s.Guard,8),("Charme",s.Charm,8)}
-            :new[]{("Nage",s.Swim,9f),("Marche",s.Walk,9),("Attaque",s.Attack,9),("Défense",s.Guard,9),("Charme",s.Charm,9),("Perception",s.Sense,9),("Travail",s.Work,9)};
-        for(int i=0;i<rows.Length;i++)
-        {
-            float y=o.Y+62+i*22; Say(new(o.X+16,y),rows[i].Item1,14,Ice); Bar(new(o.X+128,y-9,96,8),rows[i].Item2/rows[i].Item3,i==4&&!e.ForShip?new("ffa8c8"):Mint); Say(new(o.X+254,y),rows[i].Item2.ToString("0.#"),14,Soft,2);
-        }
-        if(!e.ForShip) { string diet=s.Plant>0&&s.Meat>0?"Omnivore":s.Meat>0?"Carnivore":s.Plant>0?"Herbivore":"Sans bouche"; Say(new(o.X+16,o.Y+224),$"{diet}  ·  masse {e.D.Mass:0.0}  ·  {e.D.Parts.Count}/{Design.MaxParts} pièces",13,Soft); }
-        string[] tints=e.ForShip?new[]{"Peau","Ventre","Motif"}:new[]{"Peau","Ventre","Motif","Signe"}; string[] now={e.D.Skin,e.D.Belly,e.D.Mark,e.D.Emblem};
-        for(int i=0;i<tints.Length;i++) { var r=e.TintTab(i); bool on=e.Tint==i; Panel(r,on?new("1d5260"):new("12333f"),9,on?Mint:null); DrawCircle(r.Position+new Vector2(11,14),5,new Color(now[i]),true,-1,true); Say(r.Position+new Vector2(19,19),tints[i],e.ForShip?14:12,Ice,0,on); }
-        for(int i=0;i<18;i++) { var r=e.Swatch(i); string hex=EditorSwatch(i); Panel(r,new Color(hex),9,now[e.Tint]==hex?Ice:r.HasPoint(mouse)?Mint:null,3); }
-        for(int i=0;i<Design.Patterns.Length;i++) { var r=e.PatternBox(i); bool on=e.D.Pattern==i; Panel(r,on?Mint:r.HasPoint(mouse)?new("1c4a57"):new("12333f"),9); Say(r.GetCenter()+new Vector2(0,5),Design.Patterns[i],14,on?Ink:Ice,1,on); }
-        if(o.Y+540<Size.Y)
-        {
-            string tip=Hover(e,list,mouse); var lines=Wrap(tip,14,238); for(int i=0;i<Math.Min((int)((Size.Y-o.Y-510)/20),lines.Count);i++) Say(new(o.X+16,o.Y+494+i*20),lines[i],14,Soft);
-        }
-        // Nom
-        Panel(e.NameBox,Fade(Ink,.84f),20,e.Typing?Mint:null);
-        Say(e.NameBox.GetCenter()+new Vector2(0,7),e.Typing?e.Naming+(G.Fx!=null&&Godot.Time.GetTicksMsec()%800<400?"|":" "):e.D.Name,20,Ice,1,true);
-        // Poignées de la colonne
-        if(e.ShowBones) foreach(var (p,hot) in e.Bones()) { DrawCircle(p,hot?10:6.5f,Fade(Ink,.7f),true,-1,true); DrawCircle(p,hot?7:4.2f,hot?Gold:Ice,true,-1,true); }
-        if(e.PickedAt is {} q) DrawArc(q,20,0,Mathf.Tau,40,Gold,2.5f,true);
-        if(e.Floating && e.Icon(e.Held!.Id) is {} ghost) DrawTextureRect(ghost,new(mouse-new Vector2(58,42),new(115,84)),false,new(1,1,1,.9f));
-        for(int i=0;i<Editor.Actions.Length;i++)
-        {
-            var r=e.Button(i); bool main=i==4,hot=r.HasPoint(mouse),ok=!main||e.Problem=="";
-            Panel(r,main?ok?hot?Ice:Mint:new("31525a"):hot?new("1d5260"):Fade(Ink,.88f),21); Say(r.GetCenter()+new Vector2(0,6),main&&e.ForShip?"Construire":Editor.Actions[i],17,main&&ok?Ink:Ice,1,true);
-        }
-        float mid=(e.Side.End.X+e.Right.Position.X)/2;
-        string say=e.Message!=""?e.Message:e.Problem!=""?e.Problem+".":"";
-        if(say!="") Pill(new(mid,Size.Y-88),say,16,Ink,Gold,e.Right.Position.X-e.Side.End.X-20);
-        if(G.Heroes.Count>1) Say(new(mid,78),$"Joueur {e.Who.Index+1} façonne sa créature",15,Gold,1,true,true);
-    }
-    static string EditorSwatch(int i)=>Editor.Palette[i];
-    string Hover(Editor e,List<PartInfo> list,Vector2 m)
-    {
-        for(int i=0;i<list.Count;i++) if(e.Slot(i).HasPoint(m) && e.Grid.HasPoint(m)) return $"{list[i].Name} : {list[i].Effect}."+(G.Known.Contains(list[i].Id)?"":$" Comment l’obtenir ? {Design.HowTo(list[i].Id)}.");
-        if(e.Held!=null) return "Molette : taille. Flèches : rotation. Lâche hors du corps pour retirer la pièce.";
-        if(e.Picked!=null) return $"{Design.Info(e.Picked.Id).Name} : {Design.Info(e.Picked.Id).Effect}. Flèches ou molette pour ajuster, Suppr pour retirer.";
-        if(e.BoneAt(m)>=0) return "Tire pour plier ou allonger le corps. Molette : épaisseur.";
-        return "Glisse une pièce sur le corps. Tire les points blancs pour le modeler. Fais glisser le vide pour tourner.";
     }
 }

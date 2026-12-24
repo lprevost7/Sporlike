@@ -15,6 +15,7 @@ public partial class Game
     internal static readonly string[] SeasonNames={"Printemps","Été","Automne","Hiver"};
     internal int Season=>(int)(clock/(DayLength*2))%4;
     internal int Day=>(int)(clock/DayLength)+1;
+    internal float YearTurn=>clock/(DayLength*8)%1; internal float YearLeft=>DayLength*2-clock%(DayLength*2);
     internal float DayTurn=>clock%DayLength/DayLength;
     internal bool IsDay=>Daylight>.35f;
     internal string Weather=""; float weatherTime=60;
@@ -28,20 +29,21 @@ public partial class Game
     readonly Color[] haze={new("a9cfdd"),new("a9cfdd")}; readonly float[] thick={.0014f,.0014f};
 
     static readonly float[] SeasonHeat={0,7,-2,-12};
-    internal float Ambient(Vector3 p,Hero? h)
+    // La température ressentie, cause par cause : l’interface affiche exactement ce que le corps subit.
+    internal float Ambient(Vector3 p,Hero? h,List<(string Cause,float Degrees)>? why=null)
     {
-        var b=Land.Where(p); float t=Biomes.Of(b).Temp;
+        var b=Land.Where(p); float t=Biomes.Of(b).Temp; void Add(string cause,float d) { if(d==0) return; t+=d; why?.Add((cause,d)); }
         if(Terrain.Below(p)) return t;
-        float night=1-Daylight;
-        t+=SeasonHeat[Season]*(b is Biome.Jungle or Biome.Desert or Biome.Volcano?.5f:1);
-        t-=night*(b==Biome.Desert?33:b==Biome.Volcano?6:9);
-        float up=p.Y-Terrain.Sea(p); if(up>16 && b!=Biome.Volcano) t-=(up-16)*.2f;
-        if(b==Biome.Volcano) t+=14*Mathf.SmoothStep(60,18,Land.Crater.DistanceTo(new(p.X,p.Z)));
-        t+=Weather switch { "blizzard"=>b==Biome.Snow||Season==3?-16:-5,"canicule"=>11,"pluie"=>-4,"orage"=>-6,"sable"=>b==Biome.Desert?6:0,_=>0 };
-        if(h!=null && h.Swimming) t=Math.Min(t,b==Biome.Lagoon?18:12)-3;
-        else if(Sheltered(p)) t=Mathf.Lerp(t,19,.62f);
+        Add(SeasonNames[Season],SeasonHeat[Season]*(b is Biome.Jungle or Biome.Desert or Biome.Volcano?.5f:1));
+        Add("Nuit",-(1-Daylight)*(b==Biome.Desert?33:b==Biome.Volcano?6:9));
+        float up=p.Y-Terrain.Sea(p); if(up>16 && b!=Biome.Volcano) Add("Altitude",-(up-16)*.2f);
+        if(b==Biome.Volcano) Add("Cratère",14*Mathf.SmoothStep(60,18,Land.Crater.DistanceTo(new(p.X,p.Z))));
+        Add(Skies.GetValueOrDefault(Weather,""),Weather switch { "blizzard"=>b==Biome.Snow||Season==3?-16:-5,"canicule"=>11,"pluie"=>-4,"orage"=>-6,"sable"=>b==Biome.Desert?6:0,_=>0 });
+        if(h!=null && h.Swimming) Add("Eau",Math.Min(t,b==Biome.Lagoon?18:12)-3-t);
+        else if(Sheltered(p)) Add("Abri",(19-t)*.62f);
         return t;
     }
+    internal static readonly Dictionary<string,string> Skies=new(){["pluie"]="Pluie",["orage"]="Orage",["blizzard"]="Blizzard",["canicule"]="Canicule",["sable"]="Tempête de sable",["brume"]="Brume toxique"};
     internal float Discomfort(Vector3 p,Mods m) { float t=Ambient(p,null); if(FireNear(p,9)) t=Math.Max(t,14); return Math.Max(0,Math.Max(4-m.Cold-t,t-34-m.Heat)); }
     internal bool FireNear(Vector3 p,float r)=>Sites.Any(s=>s.Id=="feu" && s.Fuel>0 && s.P.DistanceTo(p)<r) || Home!=null && Home.P.DistanceTo(p)<r+3 || Heroes.Any(h=>!h.Gone && h.Gene.Has("braise") && h.P.DistanceTo(p)<r*.7f);
     internal bool Sheltered(Vector3 p)=>Sites.Any(s=>s.Id=="abri" && s.P.DistanceTo(p)<3.6f) || Home!=null && Home.Houses.Any(h=>h.Kind==0 && h.Ready && h.P.DistanceTo(p)<5);
@@ -92,8 +94,16 @@ public partial class Game
             if(quake<=0) { quake=F(.5f,1.1f); foreach(var h in Heroes) if(!Terrain.Below(h.P) && h.Craft==null && Land.Crater.DistanceTo(new(h.P.X,h.P.Z))<270) Warn(Land.Lay(h.P+new Vector3(F(-9,9),0,F(-9,9))),1.9f,1.5f,13*MathF.Pow(Size,1.2f),null,"braise"); }
         }
         if(Event=="meteores") { quake-=dt; if(quake<=0) { quake=F(1.4f,2.6f); var h=Heroes[R.Next(Heroes.Count)]; if(!Terrain.Below(h.P)&&!h.Swimming) Warn(Land.Lay(h.P+new Vector3(F(-26,26),0,F(-26,26))),2.6f,2.1f,20*MathF.Pow(Size,1.2f),null,"meteore"); } }
-        Ecology(dt);
-        Remember(dt);
+        Ecology(dt); Remember(dt); Seasons(); Treks(dt);
+    }
+    // Le passage des saisons rythme la lignée : départ des troupeaux, premier hiver, dégel.
+    int lastSeason=-1;
+    void Seasons()
+    {
+        if(Season==lastSeason) return; int before=lastSeason; lastSeason=Season; if(before<0) return;
+        if(before==3 && Offspring.Any() && !Wintered) { Wintered=true; Announce("Le dégel","Ta descendance a passé son premier hiver.",5); Log("L’hiver est passé, la lignée tient"); Sound.Play("found",.8f,3); foreach(var h in Heroes) h.Stir=1; }
+        else if(Season==3) Announce("L’hiver","Les plantes ne donnent presque plus. Vis de tes réserves, ou suis les troupeaux vers leurs quartiers d’hiver.",6);
+        else Announce(SeasonNames[Season],Season switch { 0=>"Les troupeaux reviennent, les plantes repoussent.",1=>"Chaleur et canicules. L’eau sauve.",_=>"Les feuilles tournent. Dans quelques jours, les troupeaux partiront." },3.6f);
     }
     void Begin()
     {
@@ -162,7 +172,26 @@ public partial class Game
             }
         }
     }
-    internal Vector3 NestOf(Species k)=>k.Herd && Season==3 ? k.Winter : k.Nest;
+    // Les troupeaux marchent vraiment d’un territoire à l’autre : départ à la fin de l’automne, retour au printemps.
+    internal Vector3 NestOf(Species k)=>k.Den;
+    internal float Trek=>Season switch { 3=>1,2=>Mathf.SmoothStep(.55f,1,clock%(DayLength*2)/(DayLength*2)),0=>1-Mathf.SmoothStep(0,.4f,clock%(DayLength*2)/(DayLength*2)),_=>0 };
+    int signal; float march;
+    internal Vector3 Trail(Species k,float t)
+    {
+        var p=Land.Lay(k.Nest.Lerp(k.Winter,t)); if(Land.Depth(p)<=.1f) return p;
+        for(int d=8;d<120;d+=8) for(int i=0;i<12;i++) { float a=Mathf.Tau*i/12; var q=Land.On(p.X+Mathf.Cos(a)*d,p.Z+Mathf.Sin(a)*d); if(Land.Depth(q)<-.6f) return q; } return p;
+    }
+    void Treks(float dt)
+    {
+        march-=dt; if(march>0) return; march=2; float t=Phase<2?0:Trek; foreach(var k in Kinds) if(k.Herd) k.Den=t<=0?k.Nest:t>=1?k.Winter:Trail(k,t);
+        if(t>.02f && Season==2 && signal==0)
+        {
+            signal=1; var h=Heroes.Find(h=>!h.Gone)??Heroes[0]; var k=Kinds.Where(k=>k.Herd&&k.Pop>1&&k.Nest.DistanceTo(k.Winter)>60).OrderBy(k=>k.Nest.DistanceTo(h.P)).FirstOrDefault(); if(k==null) return;
+            Announce("Les troupeaux s’en vont",$"Les {k.D.Name} partent vers {Biomes.Of(Land.Where(k.Winter)).Name.ToLowerInvariant()}. Le froid arrive derrière eux.",6); Tips.Add((k.Winter,"Quartiers d’hiver",DayLength*2.6f)); Sound.Play("note",.7f,3); Log("Les troupeaux partent vers leurs quartiers d’hiver");
+        }
+        if(Season is 0 or 1) signal=0;
+    }
+
 
     // ---- Projectiles et zones annoncées --------------------------------------
     internal void Shoot(string kind,Vector3 p,Vector3 v,object owner,float damage)
@@ -269,7 +298,7 @@ public partial class Game
         {
             if(h.Craft!=null || h.Gone) continue;
             Reveal(h.P,2); var b=Land.Where(h.P);
-            if(Visited.Add(b) && Phase>=2) { var info=Biomes.Of(b); Codex.Biomes.Add(info.Name); h.Fork=Math.Min(1,h.Fork+.08f); if(b is not (Biome.Shore or Biome.Lagoon or Biome.Forest)) Announce(info.Name,info.Hazard+".",3.6f); }
+            if(Visited.Add(b) && Phase>=2) { var info=Biomes.Of(b); Codex.Biomes.Add(info.Name); h.Stir=Math.Min(1,h.Stir+.08f); if(b is not (Biome.Shore or Biome.Lagoon or Biome.Forest)) Announce(info.Name,info.Hazard+".",3.6f); }
         }
     }
     // Carte : couleur des biomes, brouillard sur l’inconnu.

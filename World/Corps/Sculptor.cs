@@ -356,7 +356,9 @@ internal static class Sculptor
     static void Globe(Draft g,float y,float r,string iris,bool slit) { var o=g.At.Basis.Y.Normalized(); g.Globe(V(0,y,0),r,V(o.X,o.Y*.55f,o.Z*.5f-.38f),Vector3.Up,new Color(iris),slit); }
 
     // Vignette d’une pièce seule pour la palette.
-    public static ArrayMesh Sample(string id)
+    static readonly Dictionary<string,ArrayMesh> samples=new();
+    public static ArrayMesh Sample(string id)=>samples.TryGetValue(id,out var m)?m:samples[id]=Solo(id);
+    static ArrayMesh Solo(string id)
     {
         var g=new Draft(); if(Design.Info(id).Group is Group.Hull or Group.Drive or Group.Tool) { Shape(g,id,0); return g.Mesh(); }
         var p=new Part{Id=id,U=.5f,Angle=1.4f}; var stub=new Design{Spine={new(){Z=-.02f,R=.045f},new(){Z=0,R=.05f},new(){Z=.02f,R=.045f}}}; var flesh=new Flesh(new Profile(stub));

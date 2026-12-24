@@ -132,7 +132,7 @@ public static class Goods
         new("table",1,L(("bois",6),("pierre",3)),Bench.None,1,"Du bois, de la pierre et des bras"),
         new("feu",1,L(("bois",4),("silex",1)),Bench.None,1,"Le silex fait des étincelles"),
         new("torche",1,L(("bois",1),("fibre",2)),Bench.None,1,"Du bois et des fibres"),
-        new("nid",1,L(("fibre",5),("bois",2)),Bench.None,0,"Même sans mains, on tresse un nid"),
+        new("nid",1,L(("fibre",7)),Bench.None,0,"Même sans mains, on tresse un nid"),
         new("hache",1,L(("bois",2),("silex",2),("corde",1)),Bench.Table,1,"Un éclat, un manche, une corde"),
         new("pioche",1,L(("bois",2),("pierre",4),("corde",1)),Bench.Table,1,"Pour entamer le cuivre"),
         new("lance",1,L(("bois",3),("silex",2),("corde",1)),Bench.Table,1,"Garder les crocs à distance"),

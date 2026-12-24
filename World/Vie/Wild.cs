@@ -13,7 +13,7 @@ internal sealed class Species
     public Biome Home=Biome.Lagoon;
     public float Base=1;
     public int Bond,Clan;
-    public Vector3 Nest,Winter;
+    public Vector3 Nest,Winter,Den; // territoire, quartiers d’hiver, et centre du troupeau en ce moment
     public Genes Gene=new();
     // Effectif réel de l’espèce sur l’île : il varie avec les naissances, la faim et la chasse.
     public float Pop=8,Cap=8;
@@ -66,7 +66,9 @@ internal sealed class Beast : ITarget
     public float Girth=>Size;
     public bool Alive=>Hp>0;
     public Vector3 Front=>new(-Mathf.Sin(Heading),0,-Mathf.Cos(Heading));
-    public bool Child=>Age<150;
+    public const float Youth=150; // secondes entre l’éclosion et l’âge adulte
+    public bool Child=>Age<Youth;
+    public bool Fading=>Own && Age-Youth>Gene.Span(M);
     public float Adult; // taille adulte
     public string Label=>Name!=""?Name:Kind.Title!=""?Kind.Title:Kind.D.Name;
     public string Role
@@ -150,7 +152,7 @@ internal sealed class Beast : ITarget
         if(ills[4]>0) Hp-=dt*1.8f/Life*MathF.Pow(Size,1.1f);
         if(Hp<=0) { Hp=.0001f; Hurt(1,P,G.Nearest(P)); return; }
         Fig.Burn=ills[0]>0?1:0;
-        if(Age<150) { Age+=dt; Size=Adult*Mathf.Lerp(.42f,1,Math.Min(1,Age/150)); if(Age>=150) { Size=Adult; if(Friend!=null) G.Float(P+Vector3.Up*Size,$"{Label} est adulte",new("c9ffe9")); } } else Age+=dt;
+        if(Child) { Age+=dt; Size=Adult*Mathf.Lerp(.42f,1,Math.Min(1,Age/Youth)); if(Age>=Youth) { Size=Adult; Fig.Bloom=0; if(Friend!=null) G.Grew(this); } } else Age+=dt;
         float sea=Terrain.Sea(P),ground=G.Land.Ground(P),depth=sea-ground;
         bool wet=!Kind.Land || Friend!=null && depth>Fig.Stand*Size;
         float speed=(Kind.Land||!wet?MathF.Pow(Size,.6f)*2.3f:MathF.Pow(Size,.8f)*(Kind.Hunter?2.9f:2.1f))*(1+M.Speed)*(ills[5]>0?.55f:1);
@@ -189,11 +191,11 @@ internal sealed class Beast : ITarget
         if(think<=0)
         {
             think=G.F(1.2f,3.2f);
-            if(rest && P.DistanceTo(Kind.Nest)<18+Size*3 && G.R.Next(3)==0) { Asleep=true; return Vector3.Zero; }
+            if(rest && P.DistanceTo(Kind.Den)<18+Size*3 && G.R.Next(3)==0) { Asleep=true; return Vector3.Zero; }
             float seen=(Kind.Land?8:7)*Size*near.Visible+1.5f*near.Size;
             bool guard=Kind.Hunter||Fig.Plan.Totals.Attack>=2&&!Kind.Herd;
             // Territoire : les espèces armées chassent l’intrus de leur nid.
-            if(Kind.Land && guard && near.Hatch>=1 && !near.Gone && Within(near) && gap<Size*5*near.Visible && near.P.DistanceTo(Kind.Nest)<13+Size*2 && Kind.Bond<60 && G.Grace<=0) { Prey=near; Anger=6; G.Alert(near,this); return Vector3.Zero; }
+            if(Kind.Land && guard && near.Hatch>=1 && !near.Gone && Within(near) && gap<Size*5*near.Visible && near.P.DistanceTo(Kind.Den)<13+Size*2 && Kind.Bond<60 && G.Grace<=0) { Prey=near; Anger=6; G.Alert(near,this); return Vector3.Zero; }
             bool eats=Kind.Hunter && tire<=0 && (Hunger>28 || G.RedMoon);
             if(eats && near.Hatch>=1 && !near.Gone && near.LastHurt>2.5f && Within(near) && gap<seen*(G.RedMoon?1.5f:1) && Size>near.Size*.7f && (Kind.Bond<100) && G.Grace<=0 && !near.Torchlit && G.Beasts.Count(b=>b.Prey==near)<(G.Phase<2?2:G.Day<3?1:G.IsDay?2:3))
             { Prey=near; chase=G.F(5,9); G.Alert(near,this); return Vector3.Zero; }
@@ -214,7 +216,7 @@ internal sealed class Beast : ITarget
             else
             {
                 site=null;
-                var hub=Kind.Land?Kind.Nest:near.P; float range=Kind.Land?14+Size*4:near.Size*17;
+                var hub=Kind.Land?Kind.Den:near.P; float range=Kind.Land?14+Size*4:near.Size*17;
                 if(Kind.Herd && G.R.Next(3)>0) { var mate=G.Beasts.Find(b=>b!=this&&b.Kind==Kind&&b.Friend==null); if(mate!=null) { hub=mate.P; range=5+Size*2; } }
                 goal=hub+new Vector3(G.F(-1,1),0,G.F(-1,1))*range; if(!Kind.Land) goal.Y=P.Y+G.F(-1,1)*Size*1.5f;
             }
@@ -240,6 +242,7 @@ internal sealed class Beast : ITarget
         Food=Math.Max(0,Food-need*dt);
         float climate=G.Discomfort(P,M); if(climate>8) { Hp-=dt*(climate-8)*.0011f; Loyalty-=dt*.05f; Fig.Frost=1; } else Fig.Frost=0;
         if(Food<=0) { Hp-=dt*.012f; Loyalty-=dt*.35f; } else if(Food>45) { Hp=Math.Min(1,Hp+dt*(.008f+M.Regen*.012f)); Loyalty=Math.Min(100,Loyalty+dt*(h.P.DistanceTo(P)<14?.045f:.01f)*(1+Math.Max(-.8f,h.M.Social*.2f))); }
+        if(Fading && (Hp=Math.Min(Hp,1-(Age-Youth-Gene.Span(M))/(Gene.Span(M)*.3f)))<=.02f) { G.Faded(this); return Vector3.Zero; }
         if(Hp<=0) { Hp=.001f; Hurt(5,P,null); return Vector3.Zero; }
         if(Loyalty<=2 && !Child) { G.Desert(this); return Vector3.Zero; }
         if(Food<40) Snack();
@@ -328,7 +331,7 @@ internal sealed class Beast : ITarget
     void Gain(float x)
     {
         Xp+=x; if(Xp<60*(Stars+1) || Stars>=5) return;
-        Xp=0; Stars++; Adult*=1.03f; if(Age>=150) Size=Adult;
+        Xp=0; Stars++; Adult*=1.03f; if(Age>=Youth) Size=Adult;
         for(int i=0;i<14;i++) Gene.Body[i]=Math.Min(1.6f,Gene.Body[i]+.05f);
         foreach(var id in Gene.Expressed.ToArray()) Gene.Practice(id,.3f);
         M=Gene.Effect(); G.Float(P+Vector3.Up*Size*1.3f,$"{Label} progresse",new("ffe27a")); G.Fx.Burst(P+Vector3.Up*Size*.5f,new("ffe27a"),14,Size*.07f,Size*2,1,1);
@@ -388,11 +391,11 @@ internal sealed class Beast : ITarget
         {
             float floor=G.Land.Ground(P)+Fig.Stand*Size*(1-Fig.Slump),top=Terrain.Sea(P)-Size*.1f;
             bool cliff=Terrain.Below(P) && G.Land.Normal(P).Y<.5f;
-            if(cliff || Friend==null && Terrain.Sea(P)-G.Land.Ground(P)>Size*.45f || G.Land.Lava(P) && !Gene.Has("ignifuge")) { P.X=old.X; P.Z=old.Z; V*=.2f; floor=G.Land.Ground(P)+Fig.Stand*Size*(1-Fig.Slump); if(Friend==null) { goal=Kind.Nest; think=Math.Min(think,.4f); if(Prey is Hero && !cliff) { Prey=null; chase=Anger=0; tire=4; } } else site=null; }
+            if(cliff || Friend==null && Terrain.Sea(P)-G.Land.Ground(P)>Size*.45f || G.Land.Lava(P) && !Gene.Has("ignifuge")) { P.X=old.X; P.Z=old.Z; V*=.2f; floor=G.Land.Ground(P)+Fig.Stand*Size*(1-Fig.Slump); if(Friend==null) { goal=Kind.Den; think=Math.Min(think,.4f); if(Prey is Hero && !cliff) { Prey=null; chase=Anger=0; tire=4; } } else site=null; }
             P.Y=Mathf.Lerp(P.Y,Math.Max(floor,top),Math.Min(1,dt*14)); wet=top>floor;
             foreach(var t in G.Towns) t.Block(ref P,Size); G.Wall(ref P,Size,Friend!=null);
         }
-        Fig.Youth=Child?1-Age/150:0; Fig.Extent(Size); Fig.Animate(dt,new Vector2(V.X,V.Z).Length()/Math.Max(.05f,Size),wet);
+        Fig.Youth=Child?1-Age/Youth:0; if(Own) Fig.Old=Mathf.SmoothStep(.72f,1.2f,(Age-Youth)/Gene.Span(M)); Fig.Extent(Size); Fig.Animate(dt,new Vector2(V.X,V.Z).Length()/Math.Max(.05f,Size),wet);
         float lean=wet?Mathf.Clamp(V.Y/Math.Max(.1f,speed),-.6f,.6f):0;
         Fig.Root.Transform=new((new Basis(Vector3.Up,Heading)*new Basis(Vector3.Right,lean)).Scaled(Vector3.One*Size),P);
     }
@@ -498,7 +501,9 @@ internal static class Bestiary
             var extra=r.Next(3)==0?Tree.All[r.Next(Tree.All.Length)].Id:"";
             var k=new Species{Id=id,Land=true,Hunter=s.Hunter,D=d,Base=s.Size*(.88f+.26f*r.NextSingle()),Home=s.Home,Clan=s.Clan,Cap=s.Cap*(.8f+.5f*r.NextSingle()),Night=s.Night,Herd=s.Herd,Gene=Blood(r,1000+id,s.Traits)};
             if(extra!="" && !k.Gene.Copies.ContainsKey(extra)) k.Gene.Copies[extra]=1; // gène caché à découvrir par croisement
-            k.Pop=k.Cap*(.6f+.4f*r.NextSingle()); k.Nest=Lair(s.Home,34); k.Winter=s.Herd?Lair(s.Home==Biome.Snow?Biome.Snow:Biome.Forest,0):k.Nest;
+            k.Pop=k.Cap*(.6f+.4f*r.NextSingle()); k.Nest=Lair(s.Home,34); k.Den=k.Nest;
+            // En hiver, ceux de la forêt gagnent la jungle, ceux des neiges descendent en forêt. On retient l’étape la mieux reliée par la terre.
+            k.Winter=s.Herd?Enumerable.Range(0,14).Select(_=>Lair(s.Home==Biome.Snow?Biome.Forest:Biome.Jungle,0)).OrderBy(w=>Enumerable.Range(1,24).Count(i=>{ var q=k.Nest.Lerp(w,i/25f); return g.Land.Depth(q)>.2f; })*30+k.Nest.DistanceTo(w)*.1f).First():k.Nest;
             g.Kinds.Add(k);
         }
         foreach(var (home,shape,name) in Lords)
@@ -506,7 +511,7 @@ internal static class Bestiary
             var seed=Land.First(x=>x.Home==home&&x.Hunter) with { Shape=shape };
             var d=Design.Wild(r,true,shape,true); Fit(d,seed,r); d.Name=name;
             foreach(var p in d.Parts) if(Design.Info(p.Id).Group is Group.Guard) p.Scale=Math.Min(2,p.Scale*1.4f);
-            g.Kinds.Add(new(){Id=g.Kinds.Count,Land=true,Hunter=true,Titan=true,Giant=true,D=d,Title=name,Base=5.2f+r.NextSingle()*1.6f,Home=home,Clan=9,Pop=1,Cap=1,Nest=Lair(home,42),Gene=Blood(r,1000+g.Kinds.Count,seed.Traits)});
+            g.Kinds.Add(new(){Id=g.Kinds.Count,Land=true,Hunter=true,Titan=true,Giant=true,D=d,Title=name,Base=5.2f+r.NextSingle()*1.6f,Home=home,Clan=9,Pop=1,Cap=1,Nest=Lair(home,42),Gene=Blood(r,1000+g.Kinds.Count,seed.Traits)}); g.Kinds[^1].Den=g.Kinds[^1].Nest;
         }
     }
 }

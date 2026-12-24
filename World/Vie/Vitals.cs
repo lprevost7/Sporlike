@@ -14,8 +14,14 @@ internal sealed partial class Hero
     public float Food=100,Warm,Tox,Fatigue,Breath=1,Bleed,Fracture,Burning,Stunned,Age;
     public string Sick=""; public float SickTime;
     public bool Asleep;
-    public float Fork=.35f;       // maturité vers la prochaine bifurcation
-    public readonly HashSet<string> Refused=new();
+    // Lignée : ce que cette vie prépare pour la suivante.
+    public string Name="";
+    public float Stir=.35f;                     // maturité vers le prochain éveil
+    public int Awake; public bool Rare;         // éveils en réserve, et don d’un cœur de titan
+    public readonly HashSet<string> Ripe=new(); // mutations que le vécu a rendues possibles
+    public readonly Dictionary<string,string> Closed=new(); // voies fermées pour toujours, et par quel choix
+    public Design? Project; public string Aim=""; // corps et mutation visés
+    public int HeirId,Fed; public Site? Lair;
     public string Death="";
     public Kit Bag=Kit.Of(4); public int Slot;
     public Stack? cloth,pouch,light;
@@ -31,21 +37,34 @@ internal sealed partial class Hero
     public float Light=>light==null?(Gene.Has("lumiere")?7+3*Gene.Level("lumiere"):0):Goods.Get(light.Id).Light*(.9f+.1f*light.Q);
     public bool Torchlit=>light?.Id=="torche";
     public int Hands=>Plan.Hands;
-    public float Lifespan=>2700*(1+Gene.Locus(5)*.25f)*(1+M.Life*.3f);
+    public float Lifespan=>Gene.Span(M);
+    // Passé son temps, la santé possible baisse jusqu’à la fin. Aucun repos ne la rend.
+    public float Vigor=>Age<=Lifespan?1:Math.Max(0,1-(Age-Lifespan)/(Lifespan*.3f));
+    public float Elder=>Mathf.SmoothStep(.72f,1.2f,Age/Lifespan); int warned;
     public float HeatLimit=>30+M.Heat+(Garb?.Heat??0)+(Body.Cold<0?3:0);
     public float ColdLimit=>9-M.Cold-Body.Cold-(Garb?.Cold??0)-(Torchlit?5:0);
     public string[] Powers=>Gene.Expressed.Select(id=>Tree.Get(id).Power).Where(p=>p!="").Distinct().ToArray();
     public string Power { get { var p=Powers; return p.Length==0?"":p[PowerIndex%p.Length]; } }
     public static readonly Dictionary<string,string> PowerNames=new(){["feu"]="Souffle de feu",["venin"]="Crachat venimeux",["spores"]="Nuage de spores",["choc"]="Décharge",["echo"]="Cri d’écho"};
 
+    // Ce qu’un corps donné vaudra à l’âge adulte. Sert à comparer un petit à son parent.
+    public sealed record Trend(string Name,float Value,bool More,float Step,Func<float,string> Show);
+    public static Trend[] Forecast(Design d,Mods m)
+    {
+        var s=d.Totals; string Deg(float v)=>$"{v:0}°"; string One(float v)=>$"{v:0.0}"; string Pct(float v)=>$"{v*100:0} %"; float mass=Math.Max(.5f,d.Mass);
+        return new Trend[]{ new("Froid supporté",9-m.Cold-s.Cold,false,1,Deg),new("Chaleur supportée",30+m.Heat+(s.Cold<0?3:0),true,1,Deg),new("Appétit",Math.Max(.35f,1+m.Hunger),false,.02f,Pct),new("Vie",(1+(mass-1)*.25f)*Math.Max(.4f,1+m.Life),true,.02f,Pct),
+            new("Marche",d.HasLegs?(2.7f+.62f*MathF.Min(s.Walk,8))*(1+m.Speed)/MathF.Pow(mass,.15f):0,true,.08f,One),new("Nage",(2.9f+.62f*MathF.Min(s.Swim,9))*(1+m.Swim)/MathF.Pow(mass,.18f),true,.08f,One),new("Force",(6+3*s.Attack)*(1+m.Damage),true,.3f,One),new("Protection",s.Guard*.13f+m.Armor*.17f,true,.02f,Pct),
+            new("Perception",s.Sense+m.Sense,true,.2f,One),new("Discrétion",m.Stealth,true,.04f,Pct),new("Vision de nuit",m.Night+s.Night*.35f,true,.04f,Pct),new("Travail",s.Work+m.Craft*2,true,.2f,One),new("Lien",s.Charm+m.Social,true,.2f,One) };
+    }
+
     public float Meal;
     public void Refresh() { M=Gene.Effect(); if(Bag!=null) Fit(); }
     public int Room=>Math.Clamp(2+(Hands>0?2:0)+(Hands>1?1:0)+(int)M.Carry+(pouch==null?0:Goods.Get(pouch.Id).Slots),2,20);
-    void Fit() { foreach(var s in Bag.Resize(Room)) G.Spill(s,P); Slot=Math.Min(Slot,Bag.Slots.Count-1); }
+    void Fit() { foreach(var s in Bag.Resize(Room)) G.Spill(s,P); Slot=Math.Min(Slot,Math.Min(Handling.Bar,Bag.Slots.Count)-1); }
 
     // Le vécu s’efface lentement : c’est le mode de vie récent qui oriente la suite.
     public void Live(Drive d,float amount) { Lived[(int)d]=Math.Min(60,Lived[(int)d]+amount); }
-    public void Master(string id) { var t=Tree.Get(id); G.Announce($"{t.Name} maîtrisé","Cette capacité atteint son meilleur niveau et se transmettra plus facilement."); Refresh(); }
+    public void Master(string id) { var t=Tree.Get(id); G.Announce($"{t.Name} maîtrisé","Cette capacité atteint son meilleur niveau. Elle te restera, sans passer aux petits."); Refresh(); }
 
     void Survive(float dt)
     {
@@ -93,11 +112,13 @@ internal sealed partial class Hero
         // Récupération : seulement nourri, au calme et sans mal en cours
         if(Food>35 && LastHurt>5 && Bleed<=0 && Tox<45 && Math.Abs(Warm)<80 && Sick!="infection") Hp=Math.Min(1,Hp+dt*(.0045f+M.Regen*.012f+(sleeping?.028f*(Gene.Has("hibernation")?2:1):0))); else if(M.Regen>0 && Food>10) Hp=Math.Min(1,Hp+dt*M.Regen*.006f);
         Stamina=Math.Min(1,Stamina+dt*.2f*(1+M.Stamina)*(Food<15?.5f:1)*(Dozy?.6f:1));
-        if(Age>Lifespan) { Hp-=dt*.004f; cause="Mort de vieillesse"; if(nag<2) { nag=30; Say("Tu vieillis. Il est temps de transmettre.",4); } }
+        float turn=Age/Lifespan; int stage=turn>1.12f?3:turn>1?2:turn>.75f?1:0;
+        if(stage>warned) { warned=stage; G.Notify(stage==1?"Les premiers poils gris":stage==2?"Ta vigueur décline":"La fin approche",stage==1?$"Il te reste environ {(Lifespan-Age)/60:0} min avant de décliner. Pense à ta relève.":stage==2?"Ta santé maximale baisse, le repos n’y peut rien. Transmets au nid.":"Passe le relais maintenant.","nid",new("ffb27a"),this,9); G.Sound.Play("bad",.7f,-4); }
+        if(Hp>Vigor) { Hp=Vigor; if(Vigor<=.02f) { Hp=0; cause="Mort de vieillesse"; } }
         // Lumière
         if(light!=null) { light.Wear-=dt/Math.Max(20,Goods.Get(light.Id).Wear*(1+.25f*(light.Q-1))); if(Swimming && light.Id=="torche" || light.Wear<=0) { Say(light.Wear<=0?"Ta lumière s’éteint.":"L’eau éteint ta torche.",2.5f); light=null; } }
         if(Gene.Has("soie")) { silk+=dt; if(silk>26) { silk=0; Give("fibre",1,1,true); } }
-        if(G.Phase<5) Fork=Math.Min(1,Fork+dt/250);
+        if(G.Phase<5) Stir=Math.Min(1,Stir+dt/250);
         if(Hp<=0) G.Perish(this,cause);
     }
     public void Fall(string ill,float time)
@@ -166,11 +187,13 @@ internal sealed partial class Hero
             case ItemKind.Wear: { if(Hands==0) { Say("Il faut des bras pour s’habiller.",2.5f); return; } var old=cloth; cloth=Bag.One(i); if(old!=null) Bag.Put(old); G.Sound.Play("swing",.8f); Say($"{it.Name} enfilé.",2); break; }
             case ItemKind.Bag: { var old=pouch; pouch=Bag.One(i); Fit(); if(old!=null) Bag.Put(old); G.Sound.Play("swing",.7f); break; }
             case ItemKind.Build: Placing=i; G.Sound.Play("click"); break;
-            case ItemKind.Relic: if(G.Phase<2) return; Bag.One(i); G.OpenFork(this,true); break;
+            case ItemKind.Relic: if(G.Phase<2) return; Bag.One(i); Rare=true; Hp=Math.Min(1,Hp+.5f); Fig.Bloom=0; G.Sound.Play("grow",.7f,4); G.Notify("Le cœur réveille un gène enfoui","Ta prochaine ponte pourra porter une mutation cachée ou récessive, sans l’avoir vécue.","coeur",new("ff6f91"),this,9); break;
             default: if(it.Edible) Eat(i); else Say($"{it.Name} : {it.Text}.",3); break;
         }
     }
     public void DropSlot(int i,bool all=true) { if((uint)i>=Bag.Slots.Count || Bag.Slots[i] is not {} s) return; if(all) { Bag.Slots[i]=null; G.Spill(s,P+Front*Size*.9f,Front*2.5f,2.5f); } else G.Spill(Bag.One(i)!,P+Front*Size*.9f,Front*2.5f,2.5f); }
+    // Barre rapide : les neuf premières cases.
+    public void Turn(int d) { int n=Math.Min(Handling.Bar,Bag.Slots.Count); Slot=(Math.Min(Slot,n-1)+n+d)%n; G.Sound.Play("click",1.2f,-6); }
     public void Stow() { Placing=-1; G.EndGhost(this); }
 
     // Manger est un choix : ce qui passe dépend de la bouche, du foie et des mutations.
@@ -208,14 +231,14 @@ internal sealed partial class Hero
         if(it.Tox<=-60) Sick=Sick=="fievre"||Sick=="vers"?"":Sick;
         Fatigue=Math.Max(0,Fatigue-it.Calm);
         Bag.One(i); Fig.Nibble=1; Fig.Jaw=1; G.Sound.Play("eat",1.2f-Math.Min(.5f,Size*.2f)); G.Fx.Burst(P+Front*Size*.5f+Vector3.Up*Size*.1f,new(it.Color),7,Size*.045f,Size*1.2f,.6f,-4);
-        Fork=Math.Min(1,Fork+.004f);
+        Stir=Math.Min(1,Stir+.004f);
         if(note!="") Say(note,3);
         if(Hp<=0) G.Perish(this,cause);
     }
 
     // ---- Pouvoirs -----------------------------------------------------------
     // Le tir se cale sur la cible la plus proche dans l’axe du regard, en compensant la chute.
-    Vector3 Aim(float speed)
+    Vector3 Sight(float speed)
     {
         ITarget? best=null; float score=17;
         foreach(var t in G.Foes(this)) { var d=t.Where-P; float far=d.Length(); if(far<score && far>.1f && (d/far).Dot(Front)>.72f) { score=far; best=t; } }
@@ -234,7 +257,7 @@ internal sealed partial class Hero
             case "feu":
                 if(Swimming) { Say("Pas sous l’eau.",1.5f); return; }
                 Pay(2.6f,1.5f); Fig.Jaw=1; G.Breath(this,level,Plan.Has("glande")); break;
-            case "venin": Pay(1.4f,.8f); Fig.Jaw=1; G.Shoot("venin",P+Front*Size*.6f+Vector3.Up*Size*.2f,Aim(17),this,Force*.45f*level*MathF.Pow(Size,1.2f)); break;
+            case "venin": Pay(1.4f,.8f); Fig.Jaw=1; G.Shoot("venin",P+Front*Size*.6f+Vector3.Up*Size*.2f,Sight(17),this,Force*.45f*level*MathF.Pow(Size,1.2f)); break;
             case "spores": Pay(4,11); G.Cloud(this,5+level); break;
             case "choc": Pay(5,8); G.Jolt(this,(Swimming?9:5)+level); break;
             case "echo": Pay(.8f,5); Reveal=6+2*level; G.Ping(this); break;

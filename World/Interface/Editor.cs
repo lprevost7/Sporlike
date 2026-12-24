@@ -5,14 +5,17 @@ using System.Linq;
 
 namespace Continuum;
 
-// Éditeur ouvert dans le décor : le monde s’arrête, la caméra tourne autour du corps, on le modèle à la main.
+// Laboratoire : le monde s’arrête, on façonne l’œuf à venir. Héritage, arbre des mutations et corps parlent du même petit.
+// Sans œuf, le même atelier dessine le vaisseau.
 internal sealed class Editor
 {
     readonly Game G;
     public readonly Hero Who;
     public readonly bool ForShip;
     public Design D;
-    readonly Design original;
+    public readonly Embryo? Egg; public readonly Design Parent; Design inherited;
+    public int Page;              // 0 héritage, 1 évolution, 2 corps
+    public string Focus="";       // mutation regardée dans l’arbre
     readonly Node3D stage=new();
     readonly Figure figure;
     MeshInstance3D shadow=null!;
@@ -25,8 +28,6 @@ internal sealed class Editor
     int bone=-1; bool grabbed,orbit,dirty,hovering,loose,sliding; Design? before;
     public string Tip="",Naming="";
     public bool Typing;
-    readonly Dictionary<string,Texture2D> icons=new();
-    readonly List<SubViewport> booths=new();
     float Scale=>ForShip?1.15f:1;
     Vector3 Base;
 
@@ -36,14 +37,16 @@ internal sealed class Editor
     (string Name,Group[] Groups)[] Pages=>ForShip?ShipTabs:Tabs;
     public static readonly string[] Palette={"ffc24d","4fd6a8","58c7e8","6c8cff","c77dff","f2749a","ff6b57","ff9a5c","ffd257","9bd45f","37762f","0f5d63","1c2f5e","5a2a4c","8c2f39","6b5a48","e4d7c3","2b2d3a"};
     // Un héritier peut naître avec un corps plus cher que l’ADN amassé : il garde le droit de le retoucher.
-    int Budget=>ForShip?260:Math.Max(G.Dna,original.Cost);
+    // La pièce offerte par une mutation inscrite ne se paie pas.
+    int Budget=>ForShip?260:Math.Max(G.Dna,Math.Max(Parent.Cost,inherited.Cost))+Gifts;
+    int Gifts=>Egg==null?0:Egg.Gene.Expressed.Where(id=>!Who.Gene.Has(id)).Select(id=>Tree.Get(id).Parts.FirstOrDefault(D.Has)).Where(p=>p!=null).Sum(p=>Design.Info(p!).Cost);
     public float Scroll;
     public int Left=>Budget-D.Cost;
 
-    public Editor(Game g,Hero who,bool ship)
+    public Editor(Game g,Hero who,Embryo? egg)
     {
-        G=g; Who=who; ForShip=ship;
-        D=(ship?g.ShipPlan:who.Plan).Copy(); original=D.Copy();
+        G=g; Who=who; Egg=egg; bool ship=ForShip=egg==null; Page=ship?2:egg!.Water||egg.Draft?2:0; Parent=(ship?g.ShipPlan:who.Plan).Copy();
+        inherited=ship?Parent.Copy():egg!.Heritage.Copy(); D=inherited.Copy(); if(!ship) { if(who.Project!=null) Adopt(true); Sprout(); inherited.Name=D.Name=who.Plan.Name; }
         // Le modèle attend sur place, à une taille confortable pour la caméra.
         Base=ship ? g.Home!.Pad+Vector3.Up*14 : who.P+Vector3.Up*(who.Swimming?0:Math.Max(0,1.1f-who.Fig.Stand*g.Size));
         g.AddChild(stage); stage.Position=Base;
@@ -59,53 +62,49 @@ internal sealed class Editor
         }
         var lamp=new OmniLight3D{Position=new(1.6f,2.2f,-1.8f),OmniRange=9,LightEnergy=1.1f,LightColor=new("fff0dc")}; stage.AddChild(lamp);
         stage.Scale=Vector3.One*Unit;
-        foreach(var p in Design.Catalog) if(IsShip(p)==ship) Shoot(p.Id);
         Seat();
     }
     // En phase cellulaire le corps réel est minuscule : on l’édite à une taille qui évite le plan de coupe.
     float Unit=>ForShip?2.2f:Math.Max(.35f,Math.Min(1.4f,G.Size));
-    static bool IsShip(PartInfo p)=>p.Group is Group.Hull or Group.Drive or Group.Tool;
-
-    void Shoot(string id)
+    // Corps de départ : celui que donnent les parents, ou le projet préparé d’avance.
+    public bool Projected; public bool CanProject=>Egg!=null && Who.Project!=null;
+    void Adopt(bool project) { Projected=project; D=(project?Who.Project!:inherited).Copy(); D.Name=Who.Plan.Name; Egg!.Trim(D); }
+    public void Switch(bool project) { if(project==Projected) return; Remember(); Adopt(project); Sprout(); Remodel(); figure.Bloom=0; G.Sound.Play("click"); }
+    // Les mutations inscrites poussent sur le corps, celles qu’on retire emportent leur pièce.
+    void Sprout() { foreach(var id in Egg!.Chosen.Append(Egg.Gift).Where(id=>id!="")) { var t=Tree.Get(id); if(t.Parts.Length>0 && !t.Parts.Any(D.Has) && D.Parts.Count<Design.MaxParts) Game.Graft(D,t.Parts[0]); } Egg.Trim(D); }
+    public bool Mutate(string id)
     {
-        var booth=new SubViewport{Size=new(136,104),TransparentBg=true,OwnWorld3D=true,Msaa3D=Viewport.Msaa.Msaa4X,RenderTargetUpdateMode=SubViewport.UpdateMode.Once};
-        var mesh=Sculptor.Sample(id); var box=mesh.GetAabb();
-        var skinMat=Terrain.Material("creature"); skinMat.SetShaderParameter("skin",new Color(D.Skin)); skinMat.SetShaderParameter("mark",new Color(D.Mark)); skinMat.SetShaderParameter("belly",new Color(D.Belly)); skinMat.SetShaderParameter("swim",0f);
-        booth.AddChild(new MeshInstance3D{Mesh=mesh,MaterialOverride=skinMat});
-        booth.AddChild(new DirectionalLight3D{RotationDegrees=new(-42,-35,0),LightEnergy=1.5f});
-        var env=new Godot.Environment{BackgroundMode=Godot.Environment.BGMode.Color,BackgroundColor=new(0,0,0,0),AmbientLightSource=Godot.Environment.AmbientSource.Color,AmbientLightColor=new("bfd8e8"),AmbientLightEnergy=.7f};
-        float reach=box.Size.Length();
-        var c=box.GetCenter();
-        var cam=new Camera3D{Projection=Camera3D.ProjectionType.Orthogonal,Size=Math.Max(box.Size.Y*1.25f,reach*.82f),Environment=env,Near=.01f};
-        booth.AddChild(cam); G.AddChild(booth);
-        cam.LookAtFromPosition(c+new Vector3(.75f,.4f,-.8f)*reach*1.5f,c,Vector3.Up);
-        icons[id]=booth.GetTexture(); booths.Add(booth);
+        if(Egg==null) return false; string no=Egg.Refusal(id); Remember();
+        if(!Egg.Toggle(id)) { past.RemoveAt(past.Count-1); Warn(no+"."); return false; }
+        Sprout(); Remodel(); figure.Bloom=0; bool on=Egg.Chosen.Contains(id)||Egg.Gift==id; G.Sound.Play(on?"grow":"swing",on?1.3f:.9f,-2); return true;
     }
-    public Texture2D? Icon(string id)=>icons.GetValueOrDefault(id);
+    public bool Marked(string id)=>Egg!=null&&(Egg.Chosen.Contains(id)||Egg.Gift==id);
     public void Finish(bool keep)
     {
-        stage.QueueFree(); foreach(var b in booths) b.QueueFree();
+        stage.QueueFree(); Who.Cam.HOffset=Who.Cam.VOffset=0; Who.Cam.Fov=62;
         Who.Fig.Root.Visible=true; foreach(var b in G.Beasts) b.Fig.Root.Visible=true;
-        if(!keep) D=original;
+        if(!keep) D=Parent;
     }
     void Seat() { figure.Root.Position=ForShip?Vector3.Zero:Vector3.Up*figure.Stand; }
-    void Remodel() { skin=new(D); figure.Wear(D); Seat(); }
+    float pulse; bool rough;
+    void Remodel() { rough=false; skin=new(D); figure.Wear(D); Seat(); }
     void Remember() { past.Add(D.Copy()); if(past.Count>60) past.RemoveAt(0); future.Clear(); }
     void Commit(Design old) { past.Add(old); if(past.Count>60) past.RemoveAt(0); future.Clear(); }
 
     public void Step(float dt)
     {
         time+=dt;
-        figure.Animate(dt,ForShip?0:Who.Swimming||!D.HasLegs?.5f:0,ForShip?false:Who.Swimming);
-        if(dirty) { Remodel(); dirty=false; }
+        bool wet=!ForShip&&(Egg!.Water||Who.Swimming); if(figure.Bloom<1.2f) pulse=1; pulse=Math.Max(0,pulse-dt*.7f); figure.Animate(dt,ForShip?0:wet||!D.HasLegs?.5f:Page==2?0:.75f*(1-pulse),wet); if(Page!=2) yaw+=dt*.22f;
+        // Pendant le geste, une maille légère suit la main ; la peau fine revient dès qu’on lâche.
+        if(dirty) { dirty=false; if(Held!=null||bone>=0) { skin=new(D); figure.Sketch(D); Seat(); rough=true; } else Remodel(); } else if(rough && Held==null && bone<0) Remodel();
         dist=Mathf.Lerp(dist,wantDist,Math.Min(1,dt*7));
         var cam=Who.Cam; float u=Unit;
         var look=Base+Vector3.Up*(ForShip?0:figure.Stand*u*.9f);
         var off=new Vector3(Mathf.Sin(yaw)*Mathf.Cos(pitch),Mathf.Sin(pitch),Mathf.Cos(yaw)*Mathf.Cos(pitch))*dist*u;
         cam.Position=look+off; cam.Fov=48;
         cam.LookAt(look,Vector3.Up);
-        // Décale le sujet pour laisser la place à la palette.
-        cam.HOffset=0;
+        // Le sujet glisse vers la fenêtre que la page lui réserve.
+        float unit=G.Hud.Size.Y/(2*Mathf.Tan(Mathf.DegToRad(24))*dist*u); var shift=(Window.GetCenter()-G.Hud.Size*.5f)/unit; float pace=time<.1f?1:Math.Min(1,dt*6); cam.HOffset=Mathf.Lerp(cam.HOffset,-shift.X,pace); cam.VOffset=Mathf.Lerp(cam.VOffset,shift.Y,pace);
         Who.CamDist=dist*u;
         Who.Under=!ForShip && cam.Position.Y<Terrain.Sea(cam.Position)?1:0;
         Who.Atmosphere(1);
@@ -123,6 +122,8 @@ internal sealed class Editor
     }
 
     // ---- Zones de l’interface ------------------------------------------
+    // Fenêtre où la créature apparaît, selon la page.
+    public Rect2 Window=>Page==1?new(G.Hud.Size.X-318,70,300,190):Page==0?new(G.Hud.Size.X*.5f-190,90,380,G.Hud.Size.Y-190):new(Side.End.X,74,Right.Position.X-Side.End.X,G.Hud.Size.Y-150);
     public Rect2 Side=>new(18,74,292,G.Hud.Size.Y-92);
     public Rect2 TabBox(int i) { int n=Pages.Length; int per=ForShip?3:4; float w=(Side.Size.X-20)/per; return new(Side.Position.X+10+i%per*w,Side.Position.Y+12+i/per*32,w-5,28); }
     float GridTop=>Side.Position.Y+(ForShip?52:84);
@@ -134,12 +135,9 @@ internal sealed class Editor
     public Rect2 Swatch(int i)=>new(Right.Position.X+14+i%6*41,Right.Position.Y+288+i/6*36,36,31);
     public Rect2 PatternBox(int i)=>new(Right.Position.X+14+i%3*82,Right.Position.Y+404+i/3*34,78,29);
     float Mid=>(Side.End.X+Right.Position.X)/2;
-    public Rect2 Button(int i) { float w=118,x=Mid-(5*w+32)/2+i*(w+8); return new(x,G.Hud.Size.Y-60,w,42); }
-    public static readonly string[] Actions={"Annuler","Rétablir","Hasard","Quitter","Éclore"};
-    public Rect2 NameBox=>new(Mid-150,16,300,40);
-    public Rect2 Trash=>new(Side.Position,Side.Size);
+    public Rect2 NameBox=>ForShip?new(Mid-150,16,300,40):new(Mid-120,78,240,34);
 
-    bool OverUi(Vector2 p)=>Side.HasPoint(p) || Right.HasPoint(p) || p.Y>G.Hud.Size.Y-68 || p.Y<62;
+    bool OverUi(Vector2 p)=>Page!=2 ? !Window.HasPoint(p) : Side.HasPoint(p) || Right.HasPoint(p) || p.Y>G.Hud.Size.Y-68 || p.Y<62;
     Vector3 Joint(int i)=>new(0,D.Spine[i].Y,D.Spine[i].Z);
     Part? PartAt(Vector2 p)
     {
@@ -175,10 +173,11 @@ internal sealed class Editor
             bool ctrl=k.CtrlPressed || k.MetaPressed;
             if(ctrl && k.Keycode==Key.Z) { if(k.ShiftPressed) Redo(); else Undo(); return; }
             if(ctrl && k.Keycode==Key.Y) { Redo(); return; }
-            if(key is Key.Delete or Key.Backspace && Picked!=null) { Remember(); D.Parts.Remove(Picked); Picked=null; dirty=true; G.Sound.Play("swing"); }
+            if(Page==2 && key is Key.Delete or Key.Backspace && Picked!=null) { Remember(); D.Parts.Remove(Picked); Picked=null; dirty=true; G.Sound.Play("swing"); }
             if(key==Key.Enter) { Close(true); return; }
             if(key==Key.Escape) { Close(false); return; }
-            if(Picked!=null || Held!=null)
+            if(key==Key.Tab && !ForShip) { Turn((k.ShiftPressed?-1:1)); return; }
+            if(Page==2 && (Picked!=null || Held!=null))
             {
                 var p=Held??Picked!;
                 if(k.Keycode is Key.Plus or Key.Equal or Key.KpAdd or Key.Up) Resize(p,1.06f);
@@ -192,11 +191,18 @@ internal sealed class Editor
         if(e is InputEventMouseMotion m) Move(m.Position,m.Relative);
         if(e is not InputEventMouseButton b) return;
         pointer=b.Position;
+        if(e is InputEventMouseButton {Pressed:true,ButtonIndex:MouseButton.Left} && G.Hud.Tap(b.Position)) return;
         if(b.ButtonIndex is MouseButton.WheelUp or MouseButton.WheelDown) { if(b.Pressed) Wheel(b.ButtonIndex==MouseButton.WheelUp?1:-1,b.ShiftPressed); return; }
         if(b.ButtonIndex is MouseButton.Right or MouseButton.Middle) { orbit=b.Pressed; return; }
         if(b.ButtonIndex!=MouseButton.Left) return;
         if(b.Pressed) Press(b.Position); else Release(b.Position);
     }
+    // Manette : le stick déplace un curseur, A saisit et lâche, LB et RB changent de page.
+    public void Turn(int d) { Page=(Page+3+d)%3; Picked=null; G.Sound.Play("click"); }
+    public void Show(int page) { Page=page; Picked=null; }
+    public void Touch(Vector2 p,bool down) { pointer=p; if(down) { if(!G.Hud.Tap(p)) Press(p); } else Release(p); }
+    public void Glide(Vector2 p,Vector2 rel)=>Move(p,rel);
+    public void Orbit(Vector2 v) { yaw-=v.X; pitch=Mathf.Clamp(pitch+v.Y,-1.2f,1.4f); }
     void Resize(Part p,float k) { if(p!=Held) Remember(); float old=p.Scale; p.Scale=Mathf.Clamp(p.Scale*k,.5f,2); if(D.Cost>Budget && p.Scale>old) { p.Scale=old; Warn("Pas assez d’ADN pour l’agrandir."); } dirty=true; }
     void Turn(Part p,float a) { if(p!=Held) Remember(); p.Roll+=a; dirty=true; }
     void Warn(string s) { Tip=s; tipTime=time+2.6f; G.Sound.Play("bad"); }
@@ -204,7 +210,7 @@ internal sealed class Editor
     void Wheel(float n,bool shift)
     {
         if(Grid.HasPoint(pointer)) { Scroll=Mathf.Clamp(Scroll-n*46,0,Math.Max(0,(Shown.Count+1)/2*122-Grid.Size.Y+8)); return; }
-        if(OverUi(pointer)) return;
+        if(OverUi(pointer)) return; if(Page!=2) { wantDist=Mathf.Clamp(wantDist*(1-n*.07f),1.5f,6); return; }
         if(Held!=null) { if(shift) Turn(Held,n*.14f); else Resize(Held,1+n*.07f); return; }
         int j=BoneAt(pointer);
         var part=PartAt(pointer);
@@ -218,20 +224,20 @@ internal sealed class Editor
         for(int i=0;i<D.Spine.Count;i++) { float d=FromView(BodyToWorld(Joint(i))).DistanceTo(p); if(d<gap) { gap=d; best=i; } }
         return best;
     }
-    public bool ShowBones=>Held==null;
+    public bool ShowBones=>Page==2 && Held==null;
     public IEnumerable<(Vector2 P,bool Hot)> Bones() { int hot=bone>=0?bone:BoneAt(pointer); for(int i=0;i<D.Spine.Count;i++) yield return (FromView(BodyToWorld(Joint(i))),i==hot); }
-    public Vector2? PickedAt { get { if(Picked==null || Held!=null || !D.Parts.Contains(Picked)) return null; var s=Sculptor.Socket(skin,Picked); return FromView(BodyToWorld(s.Origin)); } }
+    public Vector2? PickedAt { get { if(Page!=2 || Picked==null || Held!=null || !D.Parts.Contains(Picked)) return null; var s=Sculptor.Socket(skin,Picked); return FromView(BodyToWorld(s.Origin)); } }
     public Vector2 Pointer=>pointer;
 
     void Press(Vector2 p)
     {
-        press=p;
+        press=p; if(Page!=2) { if(!OverUi(p)) orbit=true; return; }
         for(int i=0;i<Pages.Length;i++) if(TabBox(i).HasPoint(p)) { Tab=i; Scroll=0; G.Sound.Play("click"); return; }
         var list=Shown;
         for(int i=0;i<list.Count;i++) if(Slot(i).HasPoint(p) && Grid.HasPoint(p))
         {
             var info=list[i];
-            if(!G.Known.Contains(info.Id)) { Warn($"{info.Name} : {Design.HowTo(info.Id)}."); return; }
+            if(!Can(info.Id)) { Warn($"{info.Name} : {Design.HowTo(info.Id)}."); return; }
             if(D.Parts.Count>=Design.MaxParts) { Warn("Ce corps porte déjà 20 pièces."); return; }
             if(info.Cost>Left) { Warn($"Il manque {info.Cost-Left} ADN."); return; }
             before=D.Copy(); Held=new(){Id=info.Id,U=.5f}; loose=true; Picked=null; G.Sound.Play("click"); return;
@@ -239,7 +245,6 @@ internal sealed class Editor
         for(int i=0;i<(ForShip?3:4);i++) if(TintTab(i).HasPoint(p)) { Tint=i; return; }
         for(int i=0;i<Palette.Length;i++) if(Swatch(i).HasPoint(p)) { Remember(); if(Tint==0) D.Skin=Palette[i]; else if(Tint==1) D.Belly=Palette[i]; else if(Tint==2) D.Mark=Palette[i]; else D.Emblem=Palette[i]; figure.Paint(); G.Sound.Play("click"); return; }
         for(int i=0;i<Design.Patterns.Length;i++) if(PatternBox(i).HasPoint(p)) { Remember(); D.Pattern=i; figure.Paint(); G.Sound.Play("click"); return; }
-        for(int i=0;i<Actions.Length;i++) if(Button(i).HasPoint(p)) { Do(i); return; }
         if(NameBox.HasPoint(p)) { Typing=true; Naming=D.Name; return; }
         if(OverUi(p)) return;
         var part=PartAt(p); int j=BoneAt(p);
@@ -291,20 +296,17 @@ internal sealed class Editor
         Held=null; loose=false; sliding=false; dirty=true;
     }
     public bool Floating=>Held!=null && loose;
-    void Undo() { if(past.Count==0) return; future.Add(D.Copy()); D=past[^1]; past.RemoveAt(past.Count-1); Picked=null; Remodel(); }
-    void Redo() { if(future.Count==0) return; past.Add(D.Copy()); D=future[^1]; future.RemoveAt(future.Count-1); Picked=null; Remodel(); }
-    void Do(int i)
+    // Une pièce est possible si la lignée la connaît, ou si le gène qui la donne s’exprime chez ce petit.
+    public bool Can(string id)=>ForShip||Egg!.Grows(id);
+    public int Undos=>past.Count; public int Redos=>future.Count;
+    public void Undo() { if(past.Count==0) return; future.Add(D.Copy()); D=past[^1]; past.RemoveAt(past.Count-1); Picked=null; Remodel(); }
+    public void Redo() { if(future.Count==0) return; past.Add(D.Copy()); D=future[^1]; future.RemoveAt(future.Count-1); Picked=null; Remodel(); }
+    public void Shuffle()
     {
-        G.Sound.Play("click");
-        if(i==0) Undo(); else if(i==1) Redo();
-        else if(i==2)
-        {
-            Remember();
-            if(ForShip) { D.Skin=Palette[G.R.Next(Palette.Length)]; D.Mark=Palette[G.R.Next(Palette.Length)]; D.Pattern=G.R.Next(6); foreach(var b in D.Spine) b.R=Mathf.Clamp(b.R*G.F(.75f,1.3f),.08f,.4f); }
-            else D=Design.Dream(G.R,G.Known,Budget,G.Phase>=2 || G.Phase==1&&G.Known.Contains("patte")&&G.R.Next(2)==0,D);
-            Picked=null; Remodel();
-        }
-        else Close(i==4);
+        Remember();
+        if(ForShip) { D.Skin=Palette[G.R.Next(Palette.Length)]; D.Mark=Palette[G.R.Next(Palette.Length)]; D.Pattern=G.R.Next(6); foreach(var b in D.Spine) b.R=Mathf.Clamp(b.R*G.F(.75f,1.3f),.08f,.4f); }
+        else { D=Design.Dream(G.R,Design.Catalog.Select(p=>p.Id).Where(Egg!.Grows).ToHashSet(),Budget,G.Phase>=2 || G.Phase==1&&G.Known.Contains("patte")&&G.R.Next(2)==0,D); Sprout(); }
+        Picked=null; Remodel(); figure.Bloom=0;
     }
     public string Problem
     {
@@ -314,14 +316,13 @@ internal sealed class Editor
             if(ForShip) return D.Totals.Thrust<=0?"Il faut une tuyère ou une nacelle":D.Totals.Beam<=0?"Il faut un semeur ou un anneau":"";
             if(!D.Parts.Any(p=>Design.Info(p.Id).Group==Group.Mouth)) return "Il faut une bouche";
             if(D.Totals.Sense<=0) return "Il faut un œil, une oreille ou une antenne";
-            if(!Who.Swimming && !D.HasLegs) return "Il faut des pattes hors de l’eau";
+            if(G.Phase>=2 && !D.HasLegs) return "Il faut des pattes hors de l’eau";
             return "";
         }
     }
-    void Close(bool keep)
+    public void Close(bool keep)
     {
-        if(keep && Problem!="") { Warn(Problem+"."); return; }
-        Who.Cam.Fov=62;
+        if(keep && Problem!="") { Page=2; Warn(Problem+"."); return; }
         G.CloseEditor(keep);
     }
     // Utilisé par les tests pour vérifier la pose sur la peau.
